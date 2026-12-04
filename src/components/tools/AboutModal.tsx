@@ -14,6 +14,8 @@ import { checkForAppUpdate } from "@/services/updater";
 
 const GITHUB_PROFILE_URL = "https://github.com/Probal-Khanra";
 const LINKEDIN_PROFILE_URL = "https://www.linkedin.com/in/probal-khanra/";
+const THIRD_PARTY_NOTICES_URL =
+  "https://github.com/Probal-Khanra/Fluxon/blob/main/THIRD_PARTY_NOTICES.md";
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -131,6 +133,14 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
                 {updateMsg}
               </p>
             )}
+            <button
+              type="button"
+              onClick={() => void open(THIRD_PARTY_NOTICES_URL)}
+              className="mt-1 inline-flex items-center gap-1 text-[11px] text-fluxon-muted hover:text-fluxon-text transition-colors"
+            >
+              <span>Open-Source Licenses</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </button>
           </div>
         </div>
       </div>

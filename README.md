@@ -50,6 +50,14 @@ npm run tauri dev
 
 ---
 
+## Acknowledgements & Trademarks
+
+Fluxon is made possible by open-source projects including **PlatformIO**, **Tauri**, **Monaco Editor**, **xterm.js**, **Astral (`uv`)**, and **MicroPython**. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full license attributions.
+
+PlatformIO, Arduino, Espressif / ESP32, and STMicroelectronics / STM32 are trademarks of their respective owners and are used solely for hardware compatibility identification.
+
+---
+
 ## License & Branding
 
 The Fluxon source code is licensed under the [MIT License](LICENSE). The **Fluxon** name and application icon are reserved for official releases distributed from this repository.
