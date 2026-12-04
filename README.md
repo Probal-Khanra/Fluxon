@@ -13,7 +13,7 @@
 
 <br />
 
-<img src="./docs/screenshots/workspace.jpg" alt="Fluxon IDE Workspace — Monaco Editor, Build Output, and Interactive ESP32 Pinout Viewer" width="100%" />
+<img src="./docs/screenshots/start-screen.png" alt="Fluxon Start Screen — Recent Projects with Pin/Remove Actions and Quick Actions" width="100%" />
 
 </div>
 
@@ -41,7 +41,7 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
 - **Project Explorer & Ergonomics:** Active target-folder selection (`+File` / `+Folder` in selected directory), right-click file actions (Rename, Delete, Reveal in Explorer), `.ino` Arduino sketch importer, Firmware Snapshots, clean `.zip` export, and responsive half-screen split layout.
 
 <div align="center">
-  <img src="./docs/screenshots/start-screen.png" alt="Fluxon Start Screen — Recent Projects with Pin/Remove Actions and Quick Actions" width="92%" />
+  <img src="./docs/screenshots/workspace.jpg" alt="Fluxon IDE Workspace — Monaco Editor, Build Output, and Interactive ESP32 Pinout Viewer" width="92%" />
 </div>
 
 ### Interactive Pinouts & Visual Custom Board Builder (`v1.2.0`)
