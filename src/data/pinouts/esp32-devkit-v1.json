@@ -1,0 +1,40 @@
+{
+  "id": "esp32-devkit-v1",
+  "name": "ESP32 DevKit V1 (30-pin)",
+  "mcu": "ESP32-WROOM-32",
+  "logicVoltage": "3.3V",
+  "leftPins": [
+    { "pin": 1, "label": "EN", "gpio": "EN", "buses": ["strapping"], "voltage": "3.3V", "warning": "Chip enable (active high). Pulling LOW resets the ESP32." },
+    { "pin": 2, "label": "VP / GPIO36", "gpio": "GPIO36", "buses": ["adc"], "voltage": "3.3V", "warning": "Input-only pin (no internal pull-up/pull-down). ADC1_CH0." },
+    { "pin": 3, "label": "VN / GPIO39", "gpio": "GPIO39", "buses": ["adc"], "voltage": "3.3V", "warning": "Input-only pin (no internal pull-up/pull-down). ADC1_CH3." },
+    { "pin": 4, "label": "D34 / GPIO34", "gpio": "GPIO34", "buses": ["adc"], "voltage": "3.3V", "warning": "Input-only pin (no internal pull-up/pull-down). ADC1_CH6." },
+    { "pin": 5, "label": "D35 / GPIO35", "gpio": "GPIO35", "buses": ["adc"], "voltage": "3.3V", "warning": "Input-only pin (no internal pull-up/pull-down). ADC1_CH7." },
+    { "pin": 6, "label": "D32 / GPIO32", "gpio": "GPIO32", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 7, "label": "D33 / GPIO33", "gpio": "GPIO33", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 8, "label": "D25 / GPIO25", "gpio": "GPIO25", "buses": ["adc", "pwm"], "voltage": "3.3V", "warning": "DAC1 output. ADC2 (unavailable while Wi-Fi is active)." },
+    { "pin": 9, "label": "D26 / GPIO26", "gpio": "GPIO26", "buses": ["adc", "pwm"], "voltage": "3.3V", "warning": "DAC2 output. ADC2 (unavailable while Wi-Fi is active)." },
+    { "pin": 10, "label": "D27 / GPIO27", "gpio": "GPIO27", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 11, "label": "D14 / GPIO14", "gpio": "GPIO14", "buses": ["spi", "pwm", "adc"], "voltage": "3.3V", "warning": "Outputs PWM signal at boot (HSPI CLK)." },
+    { "pin": 12, "label": "D12 / GPIO12", "gpio": "GPIO12", "buses": ["spi", "pwm", "adc", "strapping"], "voltage": "3.3V", "warning": "Strapping pin: Boot fails if pulled HIGH (sets flash voltage)." },
+    { "pin": 13, "label": "D13 / GPIO13", "gpio": "GPIO13", "buses": ["spi", "pwm", "adc"], "voltage": "3.3V" },
+    { "pin": 14, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 15, "label": "VIN", "gpio": "VIN", "buses": ["power"], "voltage": "5V", "warning": "5V regulated input (powers onboard 3.3V LDO)." }
+  ],
+  "rightPins": [
+    { "pin": 30, "label": "D23 / MOSI", "gpio": "GPIO23", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 29, "label": "D22 / SCL", "gpio": "GPIO22", "buses": ["i2c", "pwm"], "voltage": "3.3V" },
+    { "pin": 28, "label": "TX0 / GPIO1", "gpio": "GPIO1", "buses": ["uart"], "voltage": "3.3V", "warning": "UART0 TX (USB-Serial debug output at boot)." },
+    { "pin": 27, "label": "RX0 / GPIO3", "gpio": "GPIO3", "buses": ["uart"], "voltage": "3.3V", "warning": "UART0 RX (HIGH at boot)." },
+    { "pin": 26, "label": "D21 / SDA", "gpio": "GPIO21", "buses": ["i2c", "pwm"], "voltage": "3.3V" },
+    { "pin": 25, "label": "D19 / MISO", "gpio": "GPIO19", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 24, "label": "D18 / SCK", "gpio": "GPIO18", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 23, "label": "D5 / CS", "gpio": "GPIO5", "buses": ["spi", "pwm", "strapping"], "voltage": "3.3V", "warning": "Strapping pin: Outputs PWM at boot; controls SDIO slave timing." },
+    { "pin": 22, "label": "TX2 / GPIO17", "gpio": "GPIO17", "buses": ["uart", "pwm"], "voltage": "3.3V" },
+    { "pin": 21, "label": "RX2 / GPIO16", "gpio": "GPIO16", "buses": ["uart", "pwm"], "voltage": "3.3V" },
+    { "pin": 20, "label": "D4 / GPIO4", "gpio": "GPIO4", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 19, "label": "D2 / LED", "gpio": "GPIO2", "buses": ["adc", "pwm", "strapping"], "voltage": "3.3V", "warning": "Onboard LED. Must be LOW or floating to enter serial flash mode." },
+    { "pin": 18, "label": "D15 / GPIO15", "gpio": "GPIO15", "buses": ["spi", "pwm", "adc", "strapping"], "voltage": "3.3V", "warning": "Strapping pin: Pulling LOW silences boot log messages." },
+    { "pin": 17, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 16, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" }
+  ]
+}

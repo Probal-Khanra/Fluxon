@@ -1,0 +1,36 @@
+{
+  "id": "arduino-uno",
+  "name": "Arduino Uno / Nano",
+  "mcu": "ATmega328P (AVR)",
+  "logicVoltage": "5V",
+  "leftPins": [
+    { "pin": 1, "label": "D13 / SCK", "gpio": "PB5 (D13)", "buses": ["spi"], "voltage": "5V", "warning": "Connected to onboard built-in LED." },
+    { "pin": 2, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V", "warning": "Max 50mA output on Uno." },
+    { "pin": 3, "label": "AREF", "gpio": "AREF", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 4, "label": "A0 / D14", "gpio": "PC0 (A0)", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 5, "label": "A1 / D15", "gpio": "PC1 (A1)", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 6, "label": "A2 / D16", "gpio": "PC2 (A2)", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 7, "label": "A3 / D17", "gpio": "PC3 (A3)", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 8, "label": "A4 / SDA", "gpio": "PC4 (A4)", "buses": ["i2c", "adc"], "voltage": "5V" },
+    { "pin": 9, "label": "A5 / SCL", "gpio": "PC5 (A5)", "buses": ["i2c", "adc"], "voltage": "5V" },
+    { "pin": 10, "label": "5V", "gpio": "5V", "buses": ["power"], "voltage": "5V" },
+    { "pin": 11, "label": "RESET", "gpio": "RESET", "buses": ["strapping"], "voltage": "5V" },
+    { "pin": 12, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 13, "label": "VIN", "gpio": "VIN", "buses": ["power"], "voltage": "7-12V" }
+  ],
+  "rightPins": [
+    { "pin": 26, "label": "D12 / MISO", "gpio": "PB4 (D12)", "buses": ["spi"], "voltage": "5V" },
+    { "pin": 25, "label": "D11 / MOSI~", "gpio": "PB3 (D11)", "buses": ["spi", "pwm"], "voltage": "5V" },
+    { "pin": 24, "label": "D10 / SS~", "gpio": "PB2 (D10)", "buses": ["spi", "pwm"], "voltage": "5V" },
+    { "pin": 23, "label": "D9~", "gpio": "PB1 (D9)", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 22, "label": "D8", "gpio": "PB0 (D8)", "buses": [], "voltage": "5V" },
+    { "pin": 21, "label": "D7", "gpio": "PD7 (D7)", "buses": [], "voltage": "5V" },
+    { "pin": 20, "label": "D6~", "gpio": "PD6 (D6)", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 19, "label": "D5~", "gpio": "PD5 (D5)", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 18, "label": "D4", "gpio": "PD4 (D4)", "buses": [], "voltage": "5V" },
+    { "pin": 17, "label": "D3~ / INT1", "gpio": "PD3 (D3)", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 16, "label": "D2 / INT0", "gpio": "PD2 (D2)", "buses": [], "voltage": "5V" },
+    { "pin": 15, "label": "D1 / TX", "gpio": "PD1 (D1)", "buses": ["uart"], "voltage": "5V", "warning": "Shared with USB-Serial TX." },
+    { "pin": 14, "label": "D0 / RX", "gpio": "PD0 (D0)", "buses": ["uart"], "voltage": "5V", "warning": "Shared with USB-Serial RX." }
+  ]
+}

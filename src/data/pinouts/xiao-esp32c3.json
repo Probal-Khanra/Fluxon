@@ -1,0 +1,24 @@
+{
+  "id": "xiao-esp32c3",
+  "name": "Seeed Studio XIAO ESP32C3",
+  "mcu": "ESP32-C3 (RISC-V)",
+  "logicVoltage": "3.3V",
+  "leftPins": [
+    { "pin": 1, "label": "D0 / A0 / GPIO2", "gpio": "GPIO2", "buses": ["adc", "pwm", "strapping"], "voltage": "3.3V", "warning": "Strapping pin: must not be pulled LOW at boot." },
+    { "pin": 2, "label": "D1 / A1 / GPIO3", "gpio": "GPIO3", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 3, "label": "D2 / A2 / GPIO4", "gpio": "GPIO4", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 4, "label": "D3 / A3 / GPIO5", "gpio": "GPIO5", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 5, "label": "D4 / SDA / GPIO6", "gpio": "GPIO6", "buses": ["i2c", "pwm"], "voltage": "3.3V" },
+    { "pin": 6, "label": "D5 / SCL / GPIO7", "gpio": "GPIO7", "buses": ["i2c", "pwm"], "voltage": "3.3V" },
+    { "pin": 7, "label": "D6 / TX / GPIO21", "gpio": "GPIO21", "buses": ["uart", "pwm"], "voltage": "3.3V" }
+  ],
+  "rightPins": [
+    { "pin": 14, "label": "5V (VBUS)", "gpio": "5V", "buses": ["power"], "voltage": "5V" },
+    { "pin": 13, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 12, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 11, "label": "D10 / MOSI / GPIO10", "gpio": "GPIO10", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 10, "label": "D9 / MISO / GPIO9", "gpio": "GPIO9", "buses": ["spi", "pwm", "strapping"], "voltage": "3.3V", "warning": "Boot strapping pin." },
+    { "pin": 9, "label": "D8 / SCK / GPIO8", "gpio": "GPIO8", "buses": ["spi", "pwm", "strapping"], "voltage": "3.3V", "warning": "Strapping pin." },
+    { "pin": 8, "label": "D7 / RX / GPIO20", "gpio": "GPIO20", "buses": ["uart", "pwm"], "voltage": "3.3V" }
+  ]
+}

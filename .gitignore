@@ -1,0 +1,19 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+
+# Signing keys (NEVER commit private keys)
+*.key
+*.pem
+
+# Sidecar binaries (downloaded during CI or local setup)
+src-tauri/binaries/*.exe
+
+# OS & editor files
+.DS_Store
+Thumbs.db

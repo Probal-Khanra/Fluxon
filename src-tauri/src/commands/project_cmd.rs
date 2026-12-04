@@ -1,0 +1,754 @@
+use crate::error::FluxonError;
+use crate::logger;
+use crate::state::AppState;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::State;
+use tokio::process::Command;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ProjectKind {
+    Cpp,
+    Micropython,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSummary {
+    pub name: String,
+    pub path: String,
+    pub kind: ProjectKind,
+    pub board: String,
+    pub framework: Option<String>,
+    pub last_opened: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateProjectRequest {
+    pub name: String,
+    pub parent_dir: String,
+    pub kind: ProjectKind,
+    pub board: String,
+    pub framework: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileNode {
+    pub name: String,
+    pub path: String,
+    pub is_dir: bool,
+    pub children: Option<Vec<FileNode>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SerialMacro {
+    pub label: String,
+    pub command: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceConfig {
+    pub selected_port: Option<String>,
+    #[serde(default)]
+    pub selected_port_vid: Option<u16>,
+    #[serde(default)]
+    pub selected_port_pid: Option<u16>,
+    pub baud_rate: u32,
+    pub board_env: Option<String>,
+    #[serde(default)]
+    pub serial_macros: Vec<SerialMacro>,
+}
+
+impl Default for WorkspaceConfig {
+    fn default() -> Self {
+        Self {
+            selected_port: None,
+            selected_port_vid: None,
+            selected_port_pid: None,
+            baud_rate: 115200,
+            board_env: None,
+            serial_macros: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FluxonProjectMeta {
+    kind: ProjectKind,
+    board: String,
+    framework: Option<String>,
+}
+
+fn now_unix_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn read_recent_projects_file(file_path: &Path) -> Result<Vec<ProjectSummary>, FluxonError> {
+    if !file_path.exists() {
+        return Ok(Vec::new());
+    }
+    let raw = std::fs::read_to_string(file_path)
+        .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to read recent.json", e))?;
+    if raw.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut projects: Vec<ProjectSummary> = serde_json::from_str(&raw).map_err(|e| {
+        FluxonError::new(
+            "RECENT_PARSE_ERROR",
+            "commands::project_cmd",
+            "Failed to parse recent.json",
+        )
+        .with_details(e.to_string())
+    })?;
+    projects.sort_by(|a, b| b.last_opened.cmp(&a.last_opened));
+    Ok(projects)
+}
+
+fn upsert_recent_project(state: &AppState, summary: &ProjectSummary) -> Result<(), FluxonError> {
+    std::fs::create_dir_all(&state.app_data_dir)
+        .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to create app data dir", e))?;
+
+    let recent_file = state.recent_projects_file();
+    let mut projects = read_recent_projects_file(&recent_file).unwrap_or_default();
+
+    let normalized_target = summary.path.to_lowercase();
+    projects.retain(|p| p.path.to_lowercase() != normalized_target);
+    projects.insert(0, summary.clone());
+    projects.truncate(20);
+
+    let json = serde_json::to_string_pretty(&projects).map_err(|e| {
+        FluxonError::new(
+            "RECENT_SERIALIZE_ERROR",
+            "commands::project_cmd",
+            "Failed to serialize recent.json",
+        )
+        .with_details(e.to_string())
+    })?;
+    std::fs::write(&recent_file, json)
+        .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to write recent.json", e))?;
+
+    if let Ok(mut active) = state.active_project.lock() {
+        *active = Some(summary.path.clone());
+    }
+
+    Ok(())
+}
+
+async fn run_pio_init(
+    state: &AppState,
+    project_dir: &Path,
+    board: &str,
+    framework: Option<&str>,
+) -> Result<(), FluxonError> {
+    let pio_bin = state.env_binary_path("pio");
+    if !pio_bin.exists() {
+        return Err(FluxonError::new(
+            "ENGINE_NOT_INSTALLED",
+            "commands::project_cmd",
+            "PlatformIO is not installed yet. Please install the Fluxon engine first.",
+        ));
+    }
+
+    let mut cmd = Command::new(&pio_bin);
+    cmd.current_dir(project_dir)
+        .arg("project")
+        .arg("init")
+        .arg("--board")
+        .arg(board);
+
+    if let Some(fw) = framework.filter(|f| !f.trim().is_empty()) {
+        cmd.arg("--project-option")
+            .arg(format!("framework={fw}"));
+    }
+
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+
+    logger::log_info(
+        &state.app_data_dir,
+        "commands::project_cmd",
+        &format!("Running pio project init --board {board} in {}", project_dir.display()),
+    );
+
+    let output = cmd.output().await.map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to execute pio project init", e)
+    })?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let detail = if !stderr.trim().is_empty() {
+            stderr.trim().to_string()
+        } else {
+            stdout.trim().to_string()
+        };
+        return Err(FluxonError::new(
+            "PIO_INIT_FAILED",
+            "commands::project_cmd",
+            format!("PlatformIO project init failed for board '{board}'"),
+        )
+        .with_details(detail));
+    }
+
+    Ok(())
+}
+
+fn parse_platformio_ini(ini_path: &Path) -> (String, Option<String>) {
+    let mut board = "unknown".to_string();
+    let mut framework = None;
+
+    if let Ok(content) = std::fs::read_to_string(ini_path) {
+        for line in content.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with(';') || trimmed.starts_with('#') {
+                continue;
+            }
+            if let Some((key, val)) = trimmed.split_once('=') {
+                let k = key.trim().to_ascii_lowercase();
+                let v = val.trim().to_string();
+                if k == "board" && !v.is_empty() {
+                    board = v;
+                } else if k == "framework" && !v.is_empty() {
+                    framework = Some(v);
+                }
+            }
+        }
+    }
+
+    (board, framework)
+}
+
+#[tauri::command]
+pub async fn get_recent_projects(
+    state: State<'_, AppState>,
+) -> Result<Vec<ProjectSummary>, FluxonError> {
+    read_recent_projects_file(&state.recent_projects_file())
+}
+
+#[tauri::command]
+pub async fn create_project(
+    request: CreateProjectRequest,
+    state: State<'_, AppState>,
+) -> Result<ProjectSummary, FluxonError> {
+    let name = request.name.trim();
+    if name.is_empty() {
+        return Err(FluxonError::new(
+            "INVALID_INPUT",
+            "commands::project_cmd",
+            "Project name cannot be empty.",
+        ));
+    }
+
+    let project_dir = PathBuf::from(&request.parent_dir).join(name);
+    if project_dir.exists()
+        && project_dir
+            .read_dir()
+            .map(|mut d| d.next().is_some())
+            .unwrap_or(false)
+    {
+        return Err(FluxonError::new(
+            "DIR_NOT_EMPTY",
+            "commands::project_cmd",
+            format!(
+                "Target directory already exists and is not empty: {}",
+                project_dir.display()
+            ),
+        ));
+    }
+
+    std::fs::create_dir_all(&project_dir).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to create project directory", e)
+    })?;
+
+    match request.kind {
+        ProjectKind::Cpp => {
+            if let Err(err) = run_pio_init(
+                &state,
+                &project_dir,
+                &request.board,
+                request.framework.as_deref(),
+            )
+            .await
+            {
+                logger::log_error(&state.app_data_dir, &err);
+                return Err(err);
+            }
+
+            let src_dir = project_dir.join("src");
+            std::fs::create_dir_all(&src_dir).map_err(|e| {
+                FluxonError::io("commands::project_cmd", "Failed to create src directory", e)
+            })?;
+
+            let main_cpp = src_dir.join("main.cpp");
+            if !main_cpp.exists() {
+                let is_hal = request
+                    .framework
+                    .as_deref()
+                    .map(|f| {
+                        f.eq_ignore_ascii_case("stm32cube") || f.eq_ignore_ascii_case("espidf")
+                    })
+                    .unwrap_or(false);
+
+                let starter = if is_hal {
+                    "#include <stdint.h>\n\nint main(void) {\n    while (1) {\n    }\n    return 0;\n}\n"
+                } else {
+                    "#include <Arduino.h>\n\nvoid setup() {\n    Serial.begin(115200);\n    Serial.println(\"Fluxon ready\");\n}\n\nvoid loop() {\n    delay(1000);\n}\n"
+                };
+
+                std::fs::write(&main_cpp, starter).map_err(|e| {
+                    FluxonError::io("commands::project_cmd", "Failed to write src/main.cpp", e)
+                })?;
+            }
+        }
+        ProjectKind::Micropython => {
+            let boot_py = "# boot.py -- run on boot-up\n";
+            let main_py = "import time\n\nprint(\"Fluxon MicroPython ready\")\n\nwhile True:\n    time.sleep(1)\n";
+
+            std::fs::write(project_dir.join("boot.py"), boot_py).map_err(|e| {
+                FluxonError::io("commands::project_cmd", "Failed to write boot.py", e)
+            })?;
+            std::fs::write(project_dir.join("main.py"), main_py).map_err(|e| {
+                FluxonError::io("commands::project_cmd", "Failed to write main.py", e)
+            })?;
+
+            let meta = FluxonProjectMeta {
+                kind: ProjectKind::Micropython,
+                board: request.board.clone(),
+                framework: Some("micropython".to_string()),
+            };
+            if let Ok(meta_json) = serde_json::to_string_pretty(&meta) {
+                let _ = std::fs::write(project_dir.join(".fluxon.json"), meta_json);
+            }
+        }
+    }
+
+    let summary = ProjectSummary {
+        name: name.to_string(),
+        path: project_dir.to_string_lossy().to_string(),
+        kind: request.kind,
+        board: request.board,
+        framework: request.framework,
+        last_opened: now_unix_secs(),
+    };
+
+    upsert_recent_project(&state, &summary)?;
+    logger::log_info(
+        &state.app_data_dir,
+        "commands::project_cmd",
+        &format!("Created project '{}' ({}) at {}", summary.name, summary.board, summary.path),
+    );
+    Ok(summary)
+}
+
+#[tauri::command]
+pub async fn import_ino_sketch(
+    ino_path: String,
+    target_dir: String,
+    board: String,
+    state: State<'_, AppState>,
+) -> Result<ProjectSummary, FluxonError> {
+    let ino = PathBuf::from(&ino_path);
+    if !ino.exists() || !ino.is_file() {
+        return Err(FluxonError::new(
+            "SKETCH_NOT_FOUND",
+            "commands::project_cmd",
+            format!("Sketch file not found: {ino_path}"),
+        ));
+    }
+
+    let project_name = ino
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("imported_sketch")
+        .to_string();
+
+    let project_dir = PathBuf::from(&target_dir).join(&project_name);
+    if project_dir.exists()
+        && project_dir
+            .read_dir()
+            .map(|mut d| d.next().is_some())
+            .unwrap_or(false)
+    {
+        return Err(FluxonError::new(
+            "DIR_NOT_EMPTY",
+            "commands::project_cmd",
+            format!(
+                "Target directory already exists and is not empty: {}",
+                project_dir.display()
+            ),
+        ));
+    }
+
+    std::fs::create_dir_all(&project_dir).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to create project directory", e)
+    })?;
+
+    if let Err(err) = run_pio_init(&state, &project_dir, &board, Some("arduino")).await {
+        logger::log_error(&state.app_data_dir, &err);
+        return Err(err);
+    }
+
+    let ino_content = std::fs::read_to_string(&ino)
+        .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to read .ino sketch", e))?;
+
+    let has_arduino_include = ino_content.contains("#include <Arduino.h>")
+        || ino_content.contains("#include \"Arduino.h\"");
+
+    let cpp_content = if has_arduino_include {
+        ino_content
+    } else {
+        format!("#include <Arduino.h>\n\n{ino_content}")
+    };
+
+    let src_dir = project_dir.join("src");
+    std::fs::create_dir_all(&src_dir).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to create src directory", e)
+    })?;
+    std::fs::write(src_dir.join("main.cpp"), cpp_content).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to write src/main.cpp", e)
+    })?;
+
+    let summary = ProjectSummary {
+        name: project_name,
+        path: project_dir.to_string_lossy().to_string(),
+        kind: ProjectKind::Cpp,
+        board,
+        framework: Some("arduino".to_string()),
+        last_opened: now_unix_secs(),
+    };
+
+    upsert_recent_project(&state, &summary)?;
+    logger::log_info(
+        &state.app_data_dir,
+        "commands::project_cmd",
+        &format!("Imported .ino sketch '{}' to {}", ino_path, summary.path),
+    );
+    Ok(summary)
+}
+
+#[tauri::command]
+pub async fn open_project(
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<ProjectSummary, FluxonError> {
+    let dir = PathBuf::from(&path);
+    if !dir.exists() || !dir.is_dir() {
+        return Err(FluxonError::new(
+            "PROJECT_NOT_FOUND",
+            "commands::project_cmd",
+            format!("Project folder does not exist: {path}"),
+        ));
+    }
+
+    let name = dir
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("project")
+        .to_string();
+
+    let ini_path = dir.join("platformio.ini");
+    let meta_path = dir.join(".fluxon.json");
+
+    let (kind, board, framework) = if ini_path.exists() {
+        let (b, fw) = parse_platformio_ini(&ini_path);
+        (ProjectKind::Cpp, b, fw)
+    } else if meta_path.exists() {
+        if let Ok(raw) = std::fs::read_to_string(&meta_path) {
+            if let Ok(meta) = serde_json::from_str::<FluxonProjectMeta>(&raw) {
+                (meta.kind, meta.board, meta.framework)
+            } else {
+                (
+                    ProjectKind::Micropython,
+                    "esp32".to_string(),
+                    Some("micropython".to_string()),
+                )
+            }
+        } else {
+            (
+                ProjectKind::Micropython,
+                "esp32".to_string(),
+                Some("micropython".to_string()),
+            )
+        }
+    } else if dir.join("main.py").exists() || dir.join("boot.py").exists() {
+        (
+            ProjectKind::Micropython,
+            "esp32".to_string(),
+            Some("micropython".to_string()),
+        )
+    } else {
+        (ProjectKind::Cpp, "unknown".to_string(), None)
+    };
+
+    let summary = ProjectSummary {
+        name,
+        path: dir.to_string_lossy().to_string(),
+        kind,
+        board,
+        framework,
+        last_opened: now_unix_secs(),
+    };
+
+    upsert_recent_project(&state, &summary)?;
+    logger::log_info(
+        &state.app_data_dir,
+        "commands::project_cmd",
+        &format!("Opened project '{}' ({})", summary.name, summary.path),
+    );
+    Ok(summary)
+}
+
+const IGNORED_DIRS: &[&str] = &[".pio", ".git", "node_modules", "__pycache__"];
+
+fn build_file_tree(dir: &Path) -> Result<Vec<FileNode>, FluxonError> {
+    let entries = std::fs::read_dir(dir).map_err(|e| {
+        FluxonError::io(
+            "commands::project_cmd",
+            format!("Failed to read directory {}", dir.display()),
+            e,
+        )
+    })?;
+
+    let mut nodes = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let is_dir = path.is_dir();
+
+        if is_dir && IGNORED_DIRS.contains(&name.as_str()) {
+            continue;
+        }
+
+        let children = if is_dir {
+            Some(build_file_tree(&path)?)
+        } else {
+            None
+        };
+
+        nodes.push(FileNode {
+            name,
+            path: path.to_string_lossy().to_string(),
+            is_dir,
+            children,
+        });
+    }
+
+    nodes.sort_by(|a, b| match (a.is_dir, b.is_dir) {
+        (true, false) => std::cmp::Ordering::Less,
+        (false, true) => std::cmp::Ordering::Greater,
+        _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+    });
+
+    Ok(nodes)
+}
+
+#[tauri::command]
+pub async fn read_project_tree(project_path: String) -> Result<Vec<FileNode>, FluxonError> {
+    let root = PathBuf::from(&project_path);
+    if !root.exists() || !root.is_dir() {
+        return Err(FluxonError::new(
+            "PROJECT_NOT_FOUND",
+            "commands::project_cmd",
+            format!("Project directory does not exist: {project_path}"),
+        ));
+    }
+    build_file_tree(&root)
+}
+
+#[tauri::command]
+pub async fn read_file(path: String) -> Result<String, FluxonError> {
+    std::fs::read_to_string(&path)
+        .map_err(|e| FluxonError::io("commands::project_cmd", format!("Failed to read {path}"), e))
+}
+
+#[tauri::command]
+pub async fn write_file(path: String, content: String) -> Result<(), FluxonError> {
+    if let Some(parent) = Path::new(&path).parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            FluxonError::io("commands::project_cmd", "Failed to create parent directory", e)
+        })?;
+    }
+    std::fs::write(&path, content)
+        .map_err(|e| FluxonError::io("commands::project_cmd", format!("Failed to write {path}"), e))
+}
+
+#[tauri::command]
+pub async fn create_file(path: String) -> Result<(), FluxonError> {
+    let target = PathBuf::from(&path);
+    if target.exists() {
+        return Err(FluxonError::new(
+            "FILE_EXISTS",
+            "commands::project_cmd",
+            format!("File already exists: {path}"),
+        ));
+    }
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| {
+            FluxonError::io("commands::project_cmd", "Failed to create parent directory", e)
+        })?;
+    }
+    std::fs::write(&target, "")
+        .map_err(|e| FluxonError::io("commands::project_cmd", format!("Failed to create {path}"), e))
+}
+
+#[tauri::command]
+pub async fn delete_file(path: String) -> Result<(), FluxonError> {
+    let target = PathBuf::from(&path);
+    if !target.exists() {
+        return Err(FluxonError::new(
+            "FILE_NOT_FOUND",
+            "commands::project_cmd",
+            format!("Path does not exist: {path}"),
+        ));
+    }
+    if target.is_dir() {
+        std::fs::remove_dir_all(&target).map_err(|e| {
+            FluxonError::io("commands::project_cmd", format!("Failed to delete folder {path}"), e)
+        })
+    } else {
+        std::fs::remove_file(&target).map_err(|e| {
+            FluxonError::io("commands::project_cmd", format!("Failed to delete file {path}"), e)
+        })
+    }
+}
+
+#[tauri::command]
+pub async fn load_workspace_config(project_path: String) -> Result<WorkspaceConfig, FluxonError> {
+    let config_path = PathBuf::from(&project_path).join(".fluxon").join("workspace.json");
+    if !config_path.exists() {
+        return Ok(WorkspaceConfig::default());
+    }
+    let raw = std::fs::read_to_string(&config_path).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to read workspace.json", e)
+    })?;
+    if raw.trim().is_empty() {
+        return Ok(WorkspaceConfig::default());
+    }
+    serde_json::from_str::<WorkspaceConfig>(&raw).map_err(|e| {
+        FluxonError::new(
+            "WORKSPACE_CONFIG_PARSE_ERROR",
+            "commands::project_cmd",
+            "Failed to parse .fluxon/workspace.json",
+        )
+        .with_details(e.to_string())
+    })
+}
+
+#[tauri::command]
+pub async fn save_workspace_config(
+    project_path: String,
+    config: WorkspaceConfig,
+) -> Result<(), FluxonError> {
+    let fluxon_dir = PathBuf::from(&project_path).join(".fluxon");
+    std::fs::create_dir_all(&fluxon_dir).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to create .fluxon directory", e)
+    })?;
+    let json = serde_json::to_string_pretty(&config).map_err(|e| {
+        FluxonError::new(
+            "WORKSPACE_CONFIG_SERIALIZE_ERROR",
+            "commands::project_cmd",
+            "Failed to serialize workspace.json",
+        )
+        .with_details(e.to_string())
+    })?;
+    std::fs::write(fluxon_dir.join("workspace.json"), json).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to write workspace.json", e)
+    })
+}
+
+fn add_dir_to_zip(
+    zip: &mut zip::ZipWriter<std::fs::File>,
+    root: &Path,
+    current: &Path,
+    exclude_fluxon_subdirs: &[&str],
+) -> Result<(), FluxonError> {
+    use std::io::Write;
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+
+    let entries = std::fs::read_dir(current).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to read directory for zip", e)
+    })?;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+
+        if path.is_dir() {
+            if IGNORED_DIRS.contains(&name.as_str()) {
+                continue;
+            }
+            if let Ok(rel) = path.strip_prefix(root) {
+                let rel_str = rel.to_string_lossy().replace('\\', "/");
+                if exclude_fluxon_subdirs.iter().any(|ex| rel_str == *ex) {
+                    continue;
+                }
+            }
+            add_dir_to_zip(zip, root, &path, exclude_fluxon_subdirs)?;
+        } else if path.is_file() {
+            let rel = path
+                .strip_prefix(root)
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .unwrap_or(name);
+
+            zip.start_file(&rel, options).map_err(|e| {
+                FluxonError::new("ZIP_ERROR", "commands::project_cmd", "Failed to start zip entry")
+                    .with_details(e.to_string())
+            })?;
+
+            let bytes = std::fs::read(&path).map_err(|e| {
+                FluxonError::io("commands::project_cmd", format!("Failed to read {rel}"), e)
+            })?;
+            zip.write_all(&bytes).map_err(|e| {
+                FluxonError::io("commands::project_cmd", format!("Failed to write zip entry {rel}"), e)
+            })?;
+        }
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn export_clean_project_zip(
+    project_path: String,
+    dest_zip_path: String,
+    state: State<'_, AppState>,
+) -> Result<String, FluxonError> {
+    let root = PathBuf::from(&project_path);
+    if !root.exists() || !root.is_dir() {
+        return Err(FluxonError::new(
+            "PROJECT_NOT_FOUND",
+            "commands::project_cmd",
+            format!("Project directory does not exist: {project_path}"),
+        ));
+    }
+
+    let file = std::fs::File::create(&dest_zip_path).map_err(|e| {
+        FluxonError::io("commands::project_cmd", "Failed to create destination ZIP file", e)
+    })?;
+
+    let mut zip = zip::ZipWriter::new(file);
+    add_dir_to_zip(&mut zip, &root, &root, &[".fluxon/logs"])?;
+    zip.finish().map_err(|e| {
+        FluxonError::new("ZIP_ERROR", "commands::project_cmd", "Failed to finalize ZIP archive")
+            .with_details(e.to_string())
+    })?;
+
+    logger::log_info(
+        &state.app_data_dir,
+        "commands::project_cmd",
+        &format!("Exported clean project ZIP to {dest_zip_path}"),
+    );
+    Ok(dest_zip_path)
+}

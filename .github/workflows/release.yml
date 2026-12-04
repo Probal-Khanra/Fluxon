@@ -1,0 +1,62 @@
+name: Release Fluxon
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Ensure uv sidecar binary is present
+        shell: pwsh
+        run: |
+          $binDir = "src-tauri/binaries"
+          $uvTarget = "$binDir/uv-x86_64-pc-windows-msvc.exe"
+          if (-not (Test-Path $uvTarget)) {
+            New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+            $zipPath = "$env:TEMP/uv-x86_64-pc-windows-msvc.zip"
+            $extractDir = "$env:TEMP/uv-extract"
+            Invoke-WebRequest -Uri "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip" -OutFile $zipPath
+            Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+            $uvExe = Get-ChildItem -Path $extractDir -Filter "uv.exe" -Recurse | Select-Object -First 1
+            Copy-Item -Path $uvExe.FullName -Destination $uvTarget -Force
+          }
+
+      - name: Build and publish Tauri release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Fluxon v__VERSION__"
+          releaseBody: "See the assets to download and install this version of Fluxon."
+          releaseDraft: false
+          prerelease: false
