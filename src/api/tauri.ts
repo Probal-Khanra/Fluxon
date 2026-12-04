@@ -13,11 +13,13 @@ import type {
   DecodedFrame,
   EngineStatus,
   FileNode,
+  FilesystemInfo,
   FluxonError,
   InstalledLibraryGroup,
   LibrarySearchResult,
   MemoryAnalysis,
   MpyFileEntry,
+  OtaDevice,
   PioConfig,
   ProjectSummary,
   SerialDataEvent,
@@ -104,11 +106,17 @@ export const tauriApi = {
         projectPath,
         environment: environment || null,
       }),
-    flash: (projectPath: string, port: string, environment?: string | null) =>
+    flash: (
+      projectPath: string,
+      port: string,
+      environment?: string | null,
+      otaPassword?: string | null
+    ) =>
       invoke<boolean>("flash_project", {
         projectPath,
         port,
         environment: environment || null,
+        otaPassword: otaPassword ?? null,
       }),
     erase: (projectPath: string, port: string, environment?: string | null) =>
       invoke<boolean>("erase_flash", {
@@ -210,6 +218,28 @@ export const tauriApi = {
       invoke<void>("save_custom_pinout", { id, jsonContent }),
     deleteCustom: (id: string) =>
       invoke<void>("delete_custom_pinout", { id }),
+  },
+
+  filesystem: {
+    inspect: (projectPath: string) =>
+      invoke<FilesystemInfo>("inspect_filesystem", { projectPath }),
+    initData: (projectPath: string, fsType: string) =>
+      invoke<FilesystemInfo>("init_filesystem_data", { projectPath, fsType }),
+    build: (projectPath: string, environment?: string | null) =>
+      invoke<boolean>("build_filesystem", {
+        projectPath,
+        environment: environment || null,
+      }),
+    upload: (projectPath: string, port: string, environment?: string | null) =>
+      invoke<boolean>("upload_filesystem", {
+        projectPath,
+        port,
+        environment: environment || null,
+      }),
+  },
+
+  ota: {
+    discover: () => invoke<OtaDevice[]>("discover_ota_devices"),
   },
 
   debug: {

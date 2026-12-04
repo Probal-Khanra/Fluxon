@@ -36,7 +36,8 @@ export type WorkspaceToolId =
   | "calculator"
   | "plotter"
   | "crash"
-  | "memory";
+  | "memory"
+  | "filesystem";
 
 interface AppState {
   // Navigation & layout
@@ -112,10 +113,12 @@ interface AppState {
 
   // Hardware & serial state
   ports: SerialPortInfo[];
+  otaDevices: import("@/types").OtaDevice[];
   selectedPort: string;
   baudRate: number;
   serialConnected: boolean;
   setPorts: (ports: SerialPortInfo[]) => void;
+  setOtaDevices: (devices: import("@/types").OtaDevice[]) => void;
   setSelectedPort: (port: string) => void;
   setBaudRate: (baud: number) => void;
   setSerialConnected: (connected: boolean) => void;
@@ -335,10 +338,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({ clearTerminalNonce: state.clearTerminalNonce + 1 })),
 
   ports: [],
+  otaDevices: [],
   selectedPort: "",
   baudRate: 115200,
   serialConnected: false,
   setPorts: (ports) => set({ ports }),
+  setOtaDevices: (otaDevices) => set({ otaDevices }),
   setSelectedPort: (selectedPort) => set({ selectedPort }),
   setBaudRate: (baudRate) => set({ baudRate }),
   setSerialConnected: (serialConnected) => set({ serialConnected }),

@@ -57,6 +57,8 @@ interface ProjectStoreState {
   boardEnv: string | null;
   pioEnvs: string[];
   serialMacros: SerialMacro[];
+  otaPassword: string | null;
+  manualOtaIps: string[];
   serialConnected: boolean;
   buildState: BuildState;
   terminalTab: "build" | "serial" | "plotter";
@@ -69,6 +71,8 @@ interface ProjectStoreState {
   setBaudRate: (baud: number) => void;
   setBoardEnv: (env: string | null) => void;
   setSerialMacros: (macros: SerialMacro[]) => void;
+  setOtaPassword: (password: string | null) => void;
+  addManualOtaIp: (ip: string) => void;
   setSerialConnected: (connected: boolean) => void;
   setBuildState: (state: BuildState) => void;
   setTerminalTab: (tab: "build" | "serial" | "plotter") => void;
@@ -100,6 +104,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   boardEnv: null,
   pioEnvs: [],
   serialMacros: [],
+  otaPassword: null,
+  manualOtaIps: [],
   serialConnected: false,
   buildState: "idle",
   terminalTab: "build",
@@ -163,6 +169,21 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     void get().persistWorkspaceConfig();
   },
 
+  setOtaPassword: (otaPassword) => {
+    set({ otaPassword });
+    void get().persistWorkspaceConfig();
+  },
+
+  addManualOtaIp: (ip) => {
+    const clean = ip.trim();
+    if (!clean) return;
+    const prev = get().manualOtaIps;
+    if (!prev.includes(clean)) {
+      set({ manualOtaIps: [...prev, clean] });
+      void get().persistWorkspaceConfig();
+    }
+  },
+
   setSerialConnected: (serialConnected) => set({ serialConnected }),
   setBuildState: (buildState) => set({ buildState }),
   setTerminalTab: (terminalTab) => {
@@ -201,6 +222,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         baudRate: 115200,
         boardEnv: null,
         serialMacros: [],
+        otaPassword: null,
+        manualOtaIps: [],
       })),
       project.kind === "cpp"
         ? tauriApi.config.listEnvs(project.path).catch(() => [] as string[])
@@ -216,6 +239,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       boardEnv: wsConfig.boardEnv ?? (envs.length > 0 ? envs[0] : null),
       pioEnvs: envs,
       serialMacros: wsConfig.serialMacros ?? [],
+      otaPassword: wsConfig.otaPassword ?? null,
+      manualOtaIps: wsConfig.manualOtaIps ?? [],
     });
 
     const entry = findEntryFile(
@@ -324,6 +349,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       baudRate,
       boardEnv,
       serialMacros,
+      otaPassword,
+      manualOtaIps,
     } = get();
     if (!projectPath) return;
     try {
@@ -334,6 +361,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
         baudRate,
         boardEnv,
         serialMacros,
+        otaPassword,
+        manualOtaIps,
       });
     } catch {
       // Ignore transient workspace config write failures

@@ -59,6 +59,8 @@ export function TopToolbar() {
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
   const ports = useAppStore((s) => s.ports);
   const setPorts = useAppStore((s) => s.setPorts);
+  const otaDevices = useAppStore((s) => s.otaDevices);
+  const setOtaDevices = useAppStore((s) => s.setOtaDevices);
   const activeProject = useAppStore((s) => s.activeProject);
 
   const projectPath = useProjectStore((s) => s.projectPath);
@@ -71,6 +73,10 @@ export function TopToolbar() {
   const boardEnv = useProjectStore((s) => s.boardEnv);
   const setBoardEnv = useProjectStore((s) => s.setBoardEnv);
   const pioEnvs = useProjectStore((s) => s.pioEnvs);
+  const otaPassword = useProjectStore((s) => s.otaPassword);
+  const setOtaPassword = useProjectStore((s) => s.setOtaPassword);
+  const manualOtaIps = useProjectStore((s) => s.manualOtaIps);
+  const addManualOtaIp = useProjectStore((s) => s.addManualOtaIp);
   const setSerialConnected = useProjectStore((s) => s.setSerialConnected);
   const buildState = useProjectStore((s) => s.buildState);
   const setBuildState = useProjectStore((s) => s.setBuildState);
@@ -85,6 +91,12 @@ export function TopToolbar() {
   const [toolbarError, setToolbarError] = useState<string | null>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [flashMenuOpen, setFlashMenuOpen] = useState(false);
+  const [manualIpOpen, setManualIpOpen] = useState(false);
+  const [manualIpInput, setManualIpInput] = useState("");
+  const [otaPromptOpen, setOtaPromptOpen] = useState(false);
+  const [otaPromptOpenSerial, setOtaPromptOpenSerial] = useState(false);
+  const [otaPwInput, setOtaPwInput] = useState("");
+  const [otaRememberPw, setOtaRememberPw] = useState(true);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const flashMenuRef = useRef<HTMLDivElement>(null);
@@ -100,6 +112,10 @@ export function TopToolbar() {
       const detected = await tauriApi.serial.listPorts();
       setPorts(detected);
       resolvePreferredPort(detected);
+      void tauriApi.ota
+        .discover()
+        .then(setOtaDevices)
+        .catch(() => {});
     } catch {
       // Ignore transient enumeration errors
     } finally {
@@ -156,12 +172,14 @@ export function TopToolbar() {
     }
   };
 
-  const handleFlash = async (openSerialAfter = false) => {
-    if (!projectPath || buildState !== "idle") return;
-    if (!selectedPort) {
-      setToolbarError("Select a COM port before flashing.");
-      return;
-    }
+  const executeFlash = async (
+    openSerialAfter = false,
+    resolvedOtaPw: string | null = null
+  ) => {
+    if (!projectPath || buildState !== "idle" || !selectedPort) return;
+    const isOta = selectedPort.startsWith("ota:");
+    const targetPort = isOta ? selectedPort.slice(4) : selectedPort;
+
     setToolbarError(null);
     setTerminalTab("build");
     setBuildState("flashing");
@@ -174,14 +192,23 @@ export function TopToolbar() {
             ? activeTab.path
             : `${projectPath}${sep}main.py`;
         const remoteName = localPath.split(/[/\\]/).pop() || "main.py";
-        await tauriApi.mpy.uploadFile(selectedPort, localPath, remoteName);
-        await tauriApi.mpy.runFile(selectedPort, localPath);
+        await tauriApi.mpy.uploadFile(targetPort, localPath, remoteName);
+        await tauriApi.mpy.runFile(targetPort, localPath);
       } else {
-        await tauriApi.build.flash(projectPath, selectedPort, boardEnv);
+        await tauriApi.build.flash(
+          projectPath,
+          targetPort,
+          boardEnv,
+          isOta ? resolvedOtaPw : null
+        );
       }
 
-      if (openSerialAfter && !useProjectStore.getState().serialConnected) {
-        await tauriApi.serial.open(selectedPort, baudRate);
+      if (
+        openSerialAfter &&
+        !isOta &&
+        !useProjectStore.getState().serialConnected
+      ) {
+        await tauriApi.serial.open(targetPort, baudRate);
         setSerialConnected(true);
         setTerminalTab("serial");
       }
@@ -190,6 +217,21 @@ export function TopToolbar() {
     } finally {
       setBuildState("idle");
     }
+  };
+
+  const handleFlash = async (openSerialAfter = false) => {
+    if (!projectPath || buildState !== "idle") return;
+    if (!selectedPort) {
+      setToolbarError("Select a COM port or OTA target before flashing.");
+      return;
+    }
+    if (selectedPort.startsWith("ota:") && otaPassword === null) {
+      setOtaPromptOpenSerial(openSerialAfter);
+      setOtaPwInput("");
+      setOtaPromptOpen(true);
+      return;
+    }
+    await executeFlash(openSerialAfter, otaPassword);
   };
 
   const handleEraseFlash = async () => {
@@ -413,6 +455,11 @@ export function TopToolbar() {
         action: () => openWorkspaceTool("pinouts"),
       },
       {
+        label: "Filesystem Uploader (LittleFS)",
+        disabled: projectMode !== "cpp",
+        action: () => openWorkspaceTool("filesystem"),
+      },
+      {
         label: "Memory Map",
         disabled: projectMode !== "cpp",
         action: () => openWorkspaceTool("memory"),
@@ -459,7 +506,9 @@ export function TopToolbar() {
     ],
   };
 
-  const hasPorts = ports.length > 0 && Boolean(selectedPort);
+  const hasPorts =
+    Boolean(selectedPort) &&
+    (selectedPort.startsWith("ota:") || ports.length > 0);
 
   return (
     <header className="h-10 px-2 bg-fluxon-surface border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0 select-none">
@@ -607,27 +656,71 @@ export function TopToolbar() {
           <select
             value={selectedPort}
             onChange={(e) => {
-              const chosen = ports.find((p) => p.portName === e.target.value);
-              setSelectedPort(
-                e.target.value,
-                chosen?.vid ?? null,
-                chosen?.pid ?? null
-              );
+              const val = e.target.value;
+              if (val === "__manual_ota__") {
+                setManualIpInput("");
+                setManualIpOpen(true);
+                return;
+              }
+              if (val.startsWith("ota:")) {
+                setSelectedPort(val, null, null);
+                return;
+              }
+              const chosen = ports.find((p) => p.portName === val);
+              setSelectedPort(val, chosen?.vid ?? null, chosen?.pid ?? null);
             }}
-            className="bg-transparent text-xs font-mono text-fluxon-muted hover:text-fluxon-text focus:outline-none max-w-[125px] cursor-pointer"
+            className="bg-transparent text-xs font-mono text-fluxon-muted hover:text-fluxon-text focus:outline-none max-w-[140px] cursor-pointer"
           >
             <option value="" className="bg-fluxon-surface text-fluxon-text">
               No Port
             </option>
-            {ports.map((p) => (
-              <option
-                key={p.portName}
-                value={p.portName}
-                className="bg-fluxon-surface text-fluxon-text"
+            {ports.length > 0 && (
+              <optgroup
+                label="USB Serial Ports"
+                className="bg-fluxon-surface text-fluxon-muted"
               >
-                {p.portName} — {p.description}
+                {ports.map((p) => (
+                  <option
+                    key={p.portName}
+                    value={p.portName}
+                    className="bg-fluxon-surface text-fluxon-text"
+                  >
+                    {p.portName} — {p.description}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup
+              label="Wireless (OTA)"
+              className="bg-fluxon-surface text-fluxon-muted"
+            >
+              {otaDevices.map((d) => (
+                <option
+                  key={`ota-${d.ip}`}
+                  value={`ota:${d.ip}`}
+                  className="bg-fluxon-surface text-fluxon-text"
+                >
+                  {d.hostname || d.ip} ({d.ip})
+                </option>
+              ))}
+              {manualOtaIps
+                .filter((ip) => !otaDevices.some((d) => d.ip === ip))
+                .map((ip) => (
+                  <option
+                    key={`manual-${ip}`}
+                    value={`ota:${ip}`}
+                    className="bg-fluxon-surface text-fluxon-text"
+                  >
+                    OTA ({ip})
+                  </option>
+                ))}
+              <option
+                value="__manual_ota__"
+                className="bg-fluxon-surface text-fluxon-accent"
+              >
+                Add Manual IP...
               </option>
-            ))}
+            </optgroup>
           </select>
           <button
             type="button"
@@ -734,6 +827,116 @@ export function TopToolbar() {
           )}
         </div>
       </div>
+
+      {/* Add Manual OTA IP Modal */}
+      {manualIpOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setManualIpOpen(false);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = manualIpInput.trim();
+              if (!clean) return;
+              addManualOtaIp(clean);
+              setSelectedPort(`ota:${clean}`, null, null);
+              setManualIpOpen(false);
+            }}
+            className="w-full max-w-sm rounded-lg bg-fluxon-surface border border-fluxon-border p-4 space-y-3 shadow-2xl"
+          >
+            <div className="text-xs font-semibold text-fluxon-text">
+              Add Manual Wireless (OTA) IP
+            </div>
+            <input
+              type="text"
+              autoFocus
+              value={manualIpInput}
+              onChange={(e) => setManualIpInput(e.target.value)}
+              placeholder="192.168.1.42 or esp32.local"
+              className="w-full px-2.5 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setManualIpOpen(false)}
+                className="px-3 py-1 rounded bg-fluxon-elevated border border-fluxon-border text-xs text-fluxon-text"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3 py-1 rounded bg-fluxon-accent text-xs font-medium text-white"
+              >
+                Select Target
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* OTA Password Prompt Modal */}
+      {otaPromptOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOtaPromptOpen(false);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const pw = otaPwInput;
+              if (otaRememberPw) {
+                setOtaPassword(pw);
+              }
+              setOtaPromptOpen(false);
+              void executeFlash(otaPromptOpenSerial, pw || null);
+            }}
+            className="w-full max-w-sm rounded-lg bg-fluxon-surface border border-fluxon-border p-4 space-y-3 shadow-2xl"
+          >
+            <div className="text-xs font-semibold text-fluxon-text">
+              Wireless OTA Password ({selectedPort.slice(4)})
+            </div>
+            <p className="text-[11px] text-fluxon-muted">
+              Enter your ArduinoOTA password if configured, or leave blank if no password is set.
+            </p>
+            <input
+              type="password"
+              autoFocus
+              value={otaPwInput}
+              onChange={(e) => setOtaPwInput(e.target.value)}
+              placeholder="Optional OTA password"
+              className="w-full px-2.5 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent"
+            />
+            <label className="flex items-center gap-2 text-[11px] text-fluxon-muted cursor-pointer">
+              <input
+                type="checkbox"
+                checked={otaRememberPw}
+                onChange={(e) => setOtaRememberPw(e.target.checked)}
+              />
+              <span>Remember password for this project</span>
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setOtaPromptOpen(false)}
+                className="px-3 py-1 rounded bg-fluxon-elevated border border-fluxon-border text-xs text-fluxon-text"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3 py-1 rounded bg-fluxon-accent text-xs font-medium text-white"
+              >
+                Flash OTA
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </header>
   );
 }

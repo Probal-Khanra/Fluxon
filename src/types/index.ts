@@ -92,6 +92,8 @@ export interface WorkspaceConfig {
   baudRate: number;
   boardEnv: string | null;
   serialMacros: SerialMacro[];
+  otaPassword?: string | null;
+  manualOtaIps?: string[];
 }
 
 export interface SnapshotInfo {
@@ -210,6 +212,28 @@ export interface InstalledLibraryGroup {
   spec: string;
   isPrimary: boolean;
   dependencies: string[];
+}
+
+export interface DataFileEntry {
+  name: string;
+  relativePath: string;
+  path: string;
+  sizeBytes: number;
+}
+
+export interface FilesystemInfo {
+  dataExists: boolean;
+  dataPath: string;
+  filesystemType: string;
+  totalBytes: number;
+  files: DataFileEntry[];
+}
+
+export interface OtaDevice {
+  hostname: string;
+  ip: string;
+  port: number;
+  board: string | null;
 }
 
 export interface MpyFileEntry {

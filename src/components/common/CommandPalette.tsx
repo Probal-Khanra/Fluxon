@@ -265,6 +265,14 @@ export function CommandPalette() {
         run: () => useAppStore.getState().toggleBottomPanel(),
       },
       {
+        id: "open-filesystem",
+        label: "Tools: Filesystem Uploader (LittleFS / SPIFFS)",
+        category: "Tools",
+        icon: HardDrive,
+        requiresProject: true,
+        run: () => useAppStore.getState().openWorkspaceTool("filesystem"),
+      },
+      {
         id: "about-fluxon",
         label: "About Fluxon",
         category: "Help",

@@ -55,10 +55,12 @@ Zero-bloat, hardware-first desktop IDE for embedded systems (C++ via PlatformIO 
 - **Firmware Snapshots (`snapshot_cmd.rs`)**
   - `save_firmware_snapshot(projectPath, label?)` → `SnapshotInfo` (`<project>/.fluxon/snapshots/`)
   - `list_firmware_snapshots(projectPath)` → `SnapshotInfo[]`, `restore_firmware_snapshot(projectPath, snapshotFile)`
-- **Build & Flash (`build_cmd.rs` / `engine/pio.rs`)**
+- **Build & Flash (`build_cmd.rs` / `engine/pio.rs` / `pio_cmd.rs` / `ota_cmd.rs`)**
   - `compile_project(projectPath, environment?)` → `bool` (`pio run` with live streaming)
-  - `flash_project(projectPath, port, environment?)` → `bool` (250ms serial handoff + `pio run -t upload --upload-port <port>`)
-  - `erase_flash(projectPath, port, environment?)` → `bool` (`pio run -t erase --upload-port <port>`)
+  - `flash_project(projectPath, port, environment?, otaPassword?)` → `bool` (250ms serial handoff for COM ports, or wireless `--upload-port <ip>` + `--upload-flags=--auth=<password>` for OTA)
+  - `erase_flash(projectPath, port, environment?)` → `bool`
+  - `inspect_filesystem(projectPath)`, `init_filesystem_data(projectPath, fsType)`, `build_filesystem(projectPath, environment?)`, `upload_filesystem(projectPath, port, environment?)` → LittleFS / SPIFFS `data/` management & `buildfs` / `uploadfs`
+  - `discover_ota_devices()` → `OtaDevice[]` (2.5s `_arduino._tcp.local.` mDNS browse via `mdns-sd`) (`pio run -t erase --upload-port <port>`)
 - **Serial (`serial_cmd.rs` / `engine/serial.rs`)**
   - `open_serial(port, baud)`, `close_serial()`, `send_serial(data)`
   - `set_dtr_rts(dtr, rts)`, `hard_reset_board()`, `append_serial_log(projectPath, fileName, content)`
@@ -69,7 +71,7 @@ Zero-bloat, hardware-first desktop IDE for embedded systems (C++ via PlatformIO 
   - `mpy_list_files(port)`, `mpy_upload_file(port, localPath, remotePath)`, `mpy_run_file(port, localPath)`
 - **Connection Doctor & Pinouts (`doctor_cmd.rs` / `os/drivers_win.rs`, `pinout_cmd.rs`)**
   - `run_connection_doctor()` → `ConnectionDoctorReport`
-  - `list_custom_pinouts()`, `save_custom_pinout(id, jsonContent)`, `delete_custom_pinout(id)` (`<app_data_dir>/pinouts/*.json`)
+  - `list_custom_pinouts()`, `save_custom_pinout(id, jsonContent)`, `delete_custom_pinout(id)` (`~/.fluxon/custom-boards.json`, plus legacy `<app_data_dir>/pinouts/*.json`)
 - **Pro Suite Debug & Analysis (`debug_cmd.rs`)**
   - `decode_esp32_backtrace(projectPath, backtraceText)` → `DecodedFrame[]`
   - `analyze_firmware_memory(projectPath)` → `MemoryAnalysis`

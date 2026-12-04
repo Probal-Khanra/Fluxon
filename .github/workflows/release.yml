@@ -60,3 +60,20 @@ jobs:
           releaseBody: "See the assets to download and install this version of Fluxon."
           releaseDraft: false
           prerelease: false
+
+      - name: Generate and upload SHA256SUMS.txt
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $pkg = Get-Content package.json | ConvertFrom-Json
+          $tag = "v$($pkg.version)"
+          $files = Get-ChildItem -Path "src-tauri/target/release/bundle" -Recurse -Include *.exe, *.msi
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($f.Name)"
+          }
+          $lines | Out-File -FilePath "SHA256SUMS.txt" -Encoding utf8
+          if ($files.Count -gt 0) {
+            gh release upload $tag "SHA256SUMS.txt" --clobber
+          }

@@ -143,57 +143,131 @@ pub async fn compile_project(
     }
 }
 
+fn is_network_target(port: &str) -> bool {
+    let trimmed = port.trim();
+    trimmed.parse::<std::net::IpAddr>().is_ok() || trimmed.ends_with(".local")
+}
+
+pub async fn run_pio_target(
+    app: &AppHandle,
+    state: &AppState,
+    project_path: String,
+    target: &str,
+    environment: Option<String>,
+    port: Option<String>,
+) -> Result<bool, FluxonError> {
+    let paused_serial = if let Some(ref p) = port {
+        if !p.trim().is_empty() && !is_network_target(p) {
+            match serial::close_serial(state)? {
+                Some((open_port, baud)) if open_port.eq_ignore_ascii_case(p) => {
+                    emit_build_line(
+                        app,
+                        "system",
+                        format!("Paused Serial Monitor on {open_port} (250ms COM release)..."),
+                    );
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                    Some((open_port, baud))
+                }
+                Some((other_port, baud)) => {
+                    let _ = serial::open_serial(app, state, other_port, baud);
+                    None
+                }
+                None => None,
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let mut args: Vec<String> = vec!["run".to_string()];
+    if let Some(env) = environment.as_deref().filter(|e| !e.trim().is_empty()) {
+        args.push("-e".to_string());
+        args.push(env.to_string());
+    }
+    args.push("-t".to_string());
+    args.push(target.to_string());
+    if let Some(ref p) = port {
+        if !p.trim().is_empty() {
+            args.push("--upload-port".to_string());
+            args.push(p.trim().to_string());
+        }
+    }
+
+    let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    let result = run_pio_streaming(app, state, &project_path, &arg_refs).await;
+
+    if let Some((reconnect_port, baud_rate)) = paused_serial {
+        let _ = app.emit(
+            SERIAL_RECONNECT_EVENT,
+            SerialReconnectEvent {
+                port_name: reconnect_port,
+                baud_rate,
+            },
+        );
+    }
+
+    result
+}
+
 pub async fn flash_project(
     app: &AppHandle,
     state: &AppState,
     project_path: String,
     port: String,
     environment: Option<String>,
+    ota_password: Option<String>,
 ) -> Result<bool, FluxonError> {
     if port.trim().is_empty() {
         return Err(FluxonError::new(
             "NO_SERIAL_PORT",
             "engine::pio",
-            "No COM port selected for flashing.",
+            "No COM port or OTA IP selected for flashing.",
         ));
     }
 
-    // Step 1: Automatic 250ms Serial Handoff if Serial Monitor holds the target port
-    let paused_serial = match serial::close_serial(state)? {
-        Some((open_port, baud)) if open_port.eq_ignore_ascii_case(&port) => {
-            emit_build_line(
-                app,
-                "system",
-                format!("Paused Serial Monitor on {open_port} (250ms COM release)..."),
-            );
-            tokio::time::sleep(Duration::from_millis(250)).await;
-            Some((open_port, baud))
+    // Step 1: Automatic 250ms Serial Handoff if Serial Monitor holds the target port (skip for OTA)
+    let paused_serial = if !is_network_target(&port) {
+        match serial::close_serial(state)? {
+            Some((open_port, baud)) if open_port.eq_ignore_ascii_case(&port) => {
+                emit_build_line(
+                    app,
+                    "system",
+                    format!("Paused Serial Monitor on {open_port} (250ms COM release)..."),
+                );
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                Some((open_port, baud))
+            }
+            Some((other_port, baud)) => {
+                let _ = serial::open_serial(app, state, other_port, baud);
+                None
+            }
+            None => None,
         }
-        Some((other_port, baud)) => {
-            let _ = serial::open_serial(app, state, other_port, baud);
-            None
-        }
-        None => None,
+    } else {
+        None
     };
 
     // Step 2: Run PlatformIO upload
-    let result = if let Some(env) = environment.as_deref().filter(|e| !e.trim().is_empty()) {
-        run_pio_streaming(
-            app,
-            state,
-            &project_path,
-            &["run", "-e", env, "-t", "upload", "--upload-port", &port],
-        )
-        .await
-    } else {
-        run_pio_streaming(
-            app,
-            state,
-            &project_path,
-            &["run", "-t", "upload", "--upload-port", &port],
-        )
-        .await
-    };
+    let mut args: Vec<String> = vec!["run".to_string()];
+    if let Some(env) = environment.as_deref().filter(|e| !e.trim().is_empty()) {
+        args.push("-e".to_string());
+        args.push(env.to_string());
+    }
+    args.push("-t".to_string());
+    args.push("upload".to_string());
+    args.push("--upload-port".to_string());
+    args.push(port.trim().to_string());
+
+    if let Some(pw) = ota_password.as_deref().filter(|p| !p.is_empty()) {
+        if is_network_target(&port) {
+            args.push(format!("--upload-flags=--auth={pw}"));
+        }
+    }
+
+    let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    let result = run_pio_streaming(app, state, &project_path, &arg_refs).await;
 
     // Step 3: Emit reconnect request so frontend reopens Serial Monitor
     if let Some((reconnect_port, baud_rate)) = paused_serial {

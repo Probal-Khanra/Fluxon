@@ -49,6 +49,11 @@ const MemoryMapPanel = lazy(() =>
     default: m.MemoryMapPanel,
   }))
 );
+const FilesystemPanel = lazy(() =>
+  import("@/components/tools/FilesystemPanel").then((m) => ({
+    default: m.FilesystemPanel,
+  }))
+);
 
 function LazyPanel({ children }: { children: React.ReactNode }) {
   return (
@@ -103,6 +108,11 @@ const components: Record<string, React.FunctionComponent<IDockviewPanelProps>> =
       <MemoryMapPanel />
     </LazyPanel>
   ),
+  filesystem: () => (
+    <LazyPanel>
+      <FilesystemPanel />
+    </LazyPanel>
+  ),
 };
 
 const TOOL_PANEL_META: Record<
@@ -151,6 +161,12 @@ const TOOL_PANEL_META: Record<
     title: "Memory Map",
     shortTitle: "Memory",
   },
+  filesystem: {
+    id: "tool-filesystem",
+    component: "filesystem",
+    title: "Filesystem (LittleFS)",
+    shortTitle: "LittleFS",
+  },
 };
 
 function renderRightDockTool(tool: Exclude<WorkspaceToolId, "code">) {
@@ -169,6 +185,8 @@ function renderRightDockTool(tool: Exclude<WorkspaceToolId, "code">) {
       return <CrashDecoderPanel />;
     case "memory":
       return <MemoryMapPanel />;
+    case "filesystem":
+      return <FilesystemPanel />;
   }
 }
 

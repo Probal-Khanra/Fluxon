@@ -65,6 +65,10 @@ pub struct WorkspaceConfig {
     pub board_env: Option<String>,
     #[serde(default)]
     pub serial_macros: Vec<SerialMacro>,
+    #[serde(default)]
+    pub ota_password: Option<String>,
+    #[serde(default)]
+    pub manual_ota_ips: Vec<String>,
 }
 
 impl Default for WorkspaceConfig {
@@ -76,6 +80,8 @@ impl Default for WorkspaceConfig {
             baud_rate: 115200,
             board_env: None,
             serial_macros: Vec::new(),
+            ota_password: None,
+            manual_ota_ips: Vec::new(),
         }
     }
 }
