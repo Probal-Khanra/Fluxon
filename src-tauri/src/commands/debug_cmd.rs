@@ -239,8 +239,7 @@ pub async fn decode_esp32_backtrace(
     let mut cmd = Command::new(&addr2line_bin);
     cmd.arg("-pfiaC").arg("-e").arg(&elf_path).args(&addrs);
 
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_tokio(&mut cmd);
 
     logger::log_info(
         &state.app_data_dir,
@@ -340,8 +339,7 @@ pub async fn analyze_firmware_memory(
     let mut cmd = Command::new(&pio_bin);
     cmd.current_dir(&project_dir).args(["run", "-t", "size"]);
 
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_tokio(&mut cmd);
 
     let output = cmd.output().await.map_err(|e| {
         FluxonError::io("commands::debug_cmd", "Failed to run pio run -t size", e)
@@ -413,8 +411,7 @@ pub async fn analyze_firmware_memory(
             nm_cmd
                 .args(["-S", "--size-sort", "-r", "-C"])
                 .arg(&elf_path);
-            #[cfg(target_os = "windows")]
-            nm_cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+            crate::os::apply_no_window_tokio(&mut nm_cmd);
 
             if let Ok(nm_out) = nm_cmd.output().await {
                 if nm_out.status.success() {

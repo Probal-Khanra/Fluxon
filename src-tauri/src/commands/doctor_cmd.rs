@@ -1,6 +1,6 @@
 use crate::error::FluxonError;
 use crate::logger;
-use crate::os::drivers_win::{self, ConnectionDoctorReport};
+use crate::os::drivers::{self, ConnectionDoctorReport};
 use crate::state::AppState;
 use tauri::State;
 
@@ -8,7 +8,7 @@ use tauri::State;
 pub async fn run_connection_doctor(
     state: State<'_, AppState>,
 ) -> Result<ConnectionDoctorReport, FluxonError> {
-    match drivers_win::run_connection_doctor(&state) {
+    match drivers::check_serial_environment(&state) {
         Ok(report) => {
             logger::log_info(
                 &state.app_data_dir,

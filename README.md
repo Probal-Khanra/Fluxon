@@ -8,10 +8,10 @@
 
 [![Release](https://img.shields.io/badge/release-v1.2.0-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-181b22?style=flat-square&labelColor=0c0d10)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20Linux%20(deb%20%2F%20AppImage%20%2F%20rpm)-181b22?style=flat-square&labelColor=0c0d10)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
 [![Stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2-181b22?style=flat-square&labelColor=0c0d10)](#build-from-source--project-architecture)
 
-[Download](#download--windows-installation-guide) · [Quick Start](#quick-start-in-60-seconds) · [Features](#complete-feature-showcase) · [Why Fluxon?](#why-fluxon) · [Serial Monitor Guide](#serial-monitor--quick-send-macros-guide) · [Build from Source](#build-from-source--project-architecture)
+[Download](#download--installation-guide) · [Quick Start](#quick-start-in-60-seconds) · [Features](#complete-feature-showcase) · [Why Fluxon?](#why-fluxon) · [Serial Monitor Guide](#serial-monitor--quick-send-macros-guide) · [Build from Source](#build-from-source--project-architecture)
 
 <br />
 
@@ -23,7 +23,7 @@
 
 ## Quick Start in 60 Seconds
 
-1. **Download & Run:** Grab `Fluxon_1.2.0_x64-setup.exe` from [Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest) (if Windows SmartScreen appears, click **More info → Run anyway**).
+1. **Download & Run:** Grab the Windows installer (`.exe` / `.msi`) or Linux package (`.deb` / `.rpm` / `.AppImage`) from [Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest).
 2. **Open or Scaffold:** Create an ESP32, STM32, Arduino, or MicroPython project—Fluxon provisions isolated Python 3.12 + PlatformIO automatically via bundled `uv`.
 3. **Compile & Flash:** Plug in your board (auto-detected via USB VID/PID) and click **Flash**—or push wirelessly over Wi-Fi OTA.
 
@@ -111,7 +111,9 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
 
 ---
 
-## Download & Windows Installation Guide
+## Download & Installation Guide
+
+### Windows Installation
 
 Download the latest standalone Windows `.exe` (NSIS) or `.msi` installer from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)**.
 
@@ -124,11 +126,36 @@ To verify your download against the `SHA256SUMS.txt` file attached to each relea
 certutil -hashfile Fluxon_1.2.0_x64-setup.exe SHA256
 ```
 
+### Linux Installation
+
+Download the package for your distribution from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)** (checksums are listed in `SHA256SUMS-linux.txt`):
+
+- **Ubuntu / Linux Mint / Debian (`.deb`):**
+  ```bash
+  sudo apt install ./Fluxon_*_amd64.deb
+  ```
+- **Fedora / RHEL (`.rpm`):**
+  ```bash
+  sudo dnf install ./Fluxon-*.x86_64.rpm
+  ```
+- **Arch Linux / EndeavourOS / CachyOS / Artix (`.AppImage` or AUR `PKGBUILD`):**
+  ```bash
+  chmod +x Fluxon_*.AppImage && ./Fluxon_*.AppImage
+  ```
+  *(Or build natively with the template in [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD).)*
+
+> [!TIP]
+> **Linux USB Serial Permissions:** If your board is not writable over `/dev/ttyUSB*` or `/dev/ttyACM*`, add your user to `dialout` (Ubuntu/Mint/Debian/Fedora) or `uucp` (Arch/EndeavourOS/CachyOS/Artix), then log out and back in:
+> ```bash
+> sudo usermod -aG dialout $USER   # Debian / Ubuntu / Mint / Fedora
+> sudo usermod -aG uucp $USER      # Arch / EndeavourOS / CachyOS / Artix
+> ```
+
 ---
 
 ## Build from Source & Project Architecture
 
-**Prerequisites:** Node.js 20+, Rust (stable), and Microsoft C++ Build Tools (Windows).
+**Prerequisites:** Node.js 20+, Rust (stable), plus Microsoft C++ Build Tools (Windows) or `libwebkit2gtk-4.1-dev` + `libudev-dev` (Linux).
 
 ```powershell
 # 1. Clone the repository

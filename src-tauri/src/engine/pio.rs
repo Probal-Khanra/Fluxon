@@ -77,8 +77,7 @@ async fn run_pio_streaming(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_tokio(&mut cmd);
 
     let mut child = cmd.spawn().map_err(|e| {
         FluxonError::io("engine::pio", "Failed to spawn PlatformIO process", e)

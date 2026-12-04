@@ -39,11 +39,7 @@ fn probe_clangd_version(bin: &Path) -> Option<String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
 
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
-    }
+    crate::os::apply_no_window_std(&mut cmd);
 
     let out = cmd.output().ok()?;
     if !out.status.success() {
@@ -106,8 +102,7 @@ pub async fn generate_compile_db(
     cmd.current_dir(&project_dir)
         .args(["run", "-t", "compiledb"]);
 
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_tokio(&mut cmd);
 
     logger::log_info(
         &state.app_data_dir,
@@ -157,11 +152,7 @@ pub fn lsp_start(
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
 
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
-    }
+    crate::os::apply_no_window_std(&mut cmd);
 
     let mut child = cmd.spawn().map_err(|e| {
         FluxonError::io("engine::lsp", "Failed to spawn clangd process", e)

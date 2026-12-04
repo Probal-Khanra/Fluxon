@@ -249,6 +249,7 @@ export interface DoctorCheckItem {
   summary: string;
   actionLabel: string | null;
   actionUrl: string | null;
+  copyCommand?: string | null;
 }
 
 export interface DoctorPortInfo {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Loader2,
   RefreshCw,
@@ -25,6 +27,7 @@ export function ConnectionDoctorModal({
   const [report, setReport] = useState<ConnectionDoctorReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const runScan = async () => {
     setLoading(true);
@@ -123,6 +126,28 @@ export function ConnectionDoctorModal({
                           </p>
                         </div>
                       </div>
+
+                      {check.copyCommand && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!check.copyCommand) return;
+                            await navigator.clipboard.writeText(check.copyCommand);
+                            setCopiedId(check.id);
+                            window.setTimeout(() => setCopiedId(null), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-[11px] font-mono text-fluxon-text shrink-0"
+                        >
+                          {copiedId === check.id ? (
+                            <Check className="w-3 h-3 text-fluxon-success" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          <span>
+                            {copiedId === check.id ? "Copied" : "Copy Fix"}
+                          </span>
+                        </button>
+                      )}
 
                       {check.actionUrl && check.actionLabel && (
                         <a

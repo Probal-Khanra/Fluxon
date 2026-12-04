@@ -1,0 +1,19 @@
+# Maintainer: Probal Khanra <https://github.com/Probal-Khanra>
+pkgname=fluxon-bin
+pkgver=1.3.0
+pkgrel=1
+pkgdesc="Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython"
+arch=('x86_64')
+url="https://github.com/Probal-Khanra/Fluxon"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'openssl' 'systemd-libs')
+provides=('fluxon')
+conflicts=('fluxon')
+options=('!strip' '!emptydirs')
+source_x86_64=("${url}/releases/download/v${pkgver}/Fluxon_${pkgver}_amd64.deb")
+sha256sums_x86_64=('SKIP')
+
+package() {
+  bsdtar -xf "${srcdir}/data.tar."* -C "${pkgdir}"
+  chmod 755 "${pkgdir}/usr/bin/fluxon" || true
+}

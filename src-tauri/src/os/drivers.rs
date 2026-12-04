@@ -13,6 +13,8 @@ pub struct DoctorCheckItem {
     pub summary: String,
     pub action_label: Option<String>,
     pub action_url: Option<String>,
+    #[serde(default)]
+    pub copy_command: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,7 +50,6 @@ fn identify_chip(vid: u16, pid: u16) -> &'static str {
 
 #[cfg(target_os = "windows")]
 fn check_windows_errored_drivers() -> Vec<(String, String)> {
-    use std::os::windows::process::CommandExt;
     use std::process::Command;
 
     let mut cmd = Command::new("powershell");
@@ -58,7 +59,7 @@ fn check_windows_errored_drivers() -> Vec<(String, String)> {
         "-Command",
         "Get-PnpDevice -Class Ports,USB -ErrorAction SilentlyContinue | Where-Object { $_.Status -ne 'OK' } | Select-Object -Property FriendlyName,InstanceId | ConvertTo-Json -Compress",
     ]);
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_std(&mut cmd);
 
     let Ok(output) = cmd.output() else {
         return Vec::new();
@@ -96,16 +97,104 @@ fn check_windows_errored_drivers() -> Vec<(String, String)> {
     errored
 }
 
-#[cfg(not(target_os = "windows"))]
-fn check_windows_errored_drivers() -> Vec<(String, String)> {
-    Vec::new()
+#[cfg(target_os = "linux")]
+fn check_linux_serial_group() -> DoctorCheckItem {
+    use std::os::unix::fs::MetadataExt;
+
+    let current_user = std::env::var("USER")
+        .or_else(|_| std::env::var("LOGNAME"))
+        .unwrap_or_default();
+
+    let etc_group = std::fs::read_to_string("/etc/group").unwrap_or_default();
+
+    // Determine target serial group from /dev/ttyUSB* or /dev/ttyACM* gid, or /etc/group
+    let mut detected_group: Option<String> = None;
+    let mut device_gids: Vec<u32> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir("/dev") {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with("ttyUSB") || name.starts_with("ttyACM") {
+                if let Ok(meta) = entry.metadata() {
+                    device_gids.push(meta.gid());
+                }
+            }
+        }
+    }
+
+    let mut group_members: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+
+    for line in etc_group.lines() {
+        let parts: Vec<&str> = line.split(':').collect();
+        if parts.len() >= 4 {
+            let gname = parts[0].trim().to_string();
+            let gid_val = parts[2].trim().parse::<u32>().ok();
+            let members: Vec<String> = parts[3]
+                .split(',')
+                .map(|m| m.trim().to_string())
+                .filter(|m| !m.is_empty())
+                .collect();
+
+            if let Some(gid) = gid_val {
+                if device_gids.contains(&gid) && (gname == "dialout" || gname == "uucp") {
+                    detected_group = Some(gname.clone());
+                }
+            }
+            if gname == "dialout" || gname == "uucp" {
+                group_members.insert(gname, members);
+            }
+        }
+    }
+
+    // Fallback detection: Arch/EndeavourOS/CachyOS/Artix use uucp; Debian/Ubuntu/Mint/Fedora use dialout
+    let target_group = detected_group.unwrap_or_else(|| {
+        if group_members.contains_key("uucp") && !group_members.contains_key("dialout") {
+            "uucp".to_string()
+        } else if std::path::Path::new("/etc/arch-release").exists() {
+            "uucp".to_string()
+        } else {
+            "dialout".to_string()
+        }
+    });
+
+    let in_group = group_members
+        .get(&target_group)
+        .map(|m| m.iter().any(|u| u == &current_user))
+        .unwrap_or(false);
+
+    if in_group {
+        DoctorCheckItem {
+            id: "linux-serial-group".to_string(),
+            title: "Linux Serial Group Permissions".to_string(),
+            status: "pass".to_string(),
+            summary: format!(
+                "User '{current_user}' is a member of '{target_group}' for USB serial access."
+            ),
+            action_label: None,
+            action_url: None,
+            copy_command: None,
+        }
+    } else {
+        let fix_cmd = format!("sudo usermod -aG {target_group} $USER");
+        DoctorCheckItem {
+            id: "linux-serial-group".to_string(),
+            title: "Linux Serial Group Permissions".to_string(),
+            status: "fail".to_string(),
+            summary: format!(
+                "User '{current_user}' is not in the '{target_group}' group. Run '{fix_cmd}', then log out and log back in."
+            ),
+            action_label: None,
+            action_url: None,
+            copy_command: Some(fix_cmd),
+        }
+    }
 }
 
-pub fn run_connection_doctor(state: &AppState) -> Result<ConnectionDoctorReport, FluxonError> {
+pub fn check_serial_environment(state: &AppState) -> Result<ConnectionDoctorReport, FluxonError> {
     let ports = serialport::available_ports().map_err(|e| {
         FluxonError::new(
             "SERIAL_ENUM_FAILED",
-            "os::drivers_win",
+            "os::drivers",
             "Failed to enumerate serial ports",
         )
         .with_details(e.to_string())
@@ -121,6 +210,12 @@ pub fn run_connection_doctor(state: &AppState) -> Result<ConnectionDoctorReport,
     let mut locked_ports = Vec::new();
 
     for p in ports {
+        #[cfg(target_os = "linux")]
+        if p.port_name.starts_with("/dev/ttyS") && !matches!(p.port_type, SerialPortType::UsbPort(_))
+        {
+            continue;
+        }
+
         let (chip_family, description, vid_pid) = match p.port_type {
             SerialPortType::UsbPort(usb) => {
                 let chip = identify_chip(usb.vid, usb.pid).to_string();
@@ -180,9 +275,10 @@ pub fn run_connection_doctor(state: &AppState) -> Result<ConnectionDoctorReport,
             id: "usb-ports".to_string(),
             title: "USB Serial Board Detection".to_string(),
             status: "warn".to_string(),
-            summary: "No COM ports detected. Check USB data cable (some cables are charge-only).".to_string(),
+            summary: "No USB serial ports detected. Check USB data cable (some cables are charge-only).".to_string(),
             action_label: Some("CP210x Driver Download".to_string()),
             action_url: Some("https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers".to_string()),
+            copy_command: None,
         });
     } else {
         checks.push(DoctorCheckItem {
@@ -192,6 +288,7 @@ pub fn run_connection_doctor(state: &AppState) -> Result<ConnectionDoctorReport,
             summary: format!("Detected {} serial port(s).", port_infos.len()),
             action_label: None,
             action_url: None,
+            copy_command: None,
         });
     }
 
@@ -199,47 +296,59 @@ pub fn run_connection_doctor(state: &AppState) -> Result<ConnectionDoctorReport,
     if locked_ports.is_empty() {
         checks.push(DoctorCheckItem {
             id: "port-locks".to_string(),
-            title: "COM Port Availability".to_string(),
+            title: "Serial Port Availability".to_string(),
             status: "pass".to_string(),
-            summary: "No external applications are locking detected COM ports.".to_string(),
+            summary: "No external applications are locking detected serial ports.".to_string(),
             action_label: None,
             action_url: None,
+            copy_command: None,
         });
     } else {
         checks.push(DoctorCheckItem {
             id: "port-locks".to_string(),
-            title: "COM Port Availability".to_string(),
+            title: "Serial Port Availability".to_string(),
             status: "fail".to_string(),
             summary: format!(
-                "Port(s) {} appear locked by another program (e.g. Arduino IDE, PuTTY, Cura).",
+                "Port(s) {} appear locked by another program (or missing group permissions).",
                 locked_ports.join(", ")
             ),
             action_label: None,
             action_url: None,
+            copy_command: None,
         });
     }
 
-    // Check 3: Windows Driver Health
-    let errored_drivers = check_windows_errored_drivers();
-    if errored_drivers.is_empty() {
-        checks.push(DoctorCheckItem {
-            id: "driver-health".to_string(),
-            title: "USB-to-UART Driver Health".to_string(),
-            status: "pass".to_string(),
-            summary: "No errored or missing COM/USB drivers reported by OS.".to_string(),
-            action_label: Some("CH340 Driver Info".to_string()),
-            action_url: Some("https://www.wch-ic.com/downloads/CH341SER_EXE.html".to_string()),
-        });
-    } else {
-        let names: Vec<String> = errored_drivers.into_iter().map(|(n, _)| n).collect();
-        checks.push(DoctorCheckItem {
-            id: "driver-health".to_string(),
-            title: "USB-to-UART Driver Health".to_string(),
-            status: "fail".to_string(),
-            summary: format!("Errored device(s): {}", names.join(", ")),
-            action_label: Some("Download CP210x / CH340 Drivers".to_string()),
-            action_url: Some("https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers".to_string()),
-        });
+    // Check 3: OS-specific Driver / Group Health
+    #[cfg(target_os = "windows")]
+    {
+        let errored_drivers = check_windows_errored_drivers();
+        if errored_drivers.is_empty() {
+            checks.push(DoctorCheckItem {
+                id: "driver-health".to_string(),
+                title: "USB-to-UART Driver Health".to_string(),
+                status: "pass".to_string(),
+                summary: "No errored or missing COM/USB drivers reported by Windows.".to_string(),
+                action_label: Some("CH340 Driver Info".to_string()),
+                action_url: Some("https://www.wch-ic.com/downloads/CH341SER_EXE.html".to_string()),
+                copy_command: None,
+            });
+        } else {
+            let names: Vec<String> = errored_drivers.into_iter().map(|(n, _)| n).collect();
+            checks.push(DoctorCheckItem {
+                id: "driver-health".to_string(),
+                title: "USB-to-UART Driver Health".to_string(),
+                status: "fail".to_string(),
+                summary: format!("Errored device(s): {}", names.join(", ")),
+                action_label: Some("Download CP210x / CH340 Drivers".to_string()),
+                action_url: Some("https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers".to_string()),
+                copy_command: None,
+            });
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        checks.push(check_linux_serial_group());
     }
 
     Ok(ConnectionDoctorReport {

@@ -72,8 +72,7 @@ async fn run_mpremote(
     let mut cmd = Command::new(&bin);
     cmd.args(args);
 
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_tokio(&mut cmd);
 
     logger::log_info(
         &state.app_data_dir,

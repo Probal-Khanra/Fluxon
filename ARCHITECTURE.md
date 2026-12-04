@@ -13,7 +13,7 @@ Zero-bloat, hardware-first desktop IDE for embedded systems (C++ via PlatformIO 
   - `logger.rs` — Rotating file logger writing to `<app_data_dir>/logs/fluxon.log` (capped at 500 lines).
   - `engine/bootstrap.rs` — `uv` sidecar bootstrapper creating `<app_data_dir>/fluxon-env/` (Python 3.12 + `platformio` + `mpremote` + `esptool`).
   - `engine/pio.rs`, `engine/mpremote.rs`, `engine/serial.rs`, `engine/lsp.rs` — PlatformIO runner, MicroPython `mpremote` runner, serial monitor/handoff, and `clangd` LSP stdio proxy.
-  - `os/drivers_win.rs` — Platform-gated USB-to-UART driver & COM lock diagnostics (Connection Doctor).
+  - `os/` — Cross-platform OS helpers (`drivers.rs` for Windows USB-UART & Linux `dialout`/`uucp` group diagnostics, `windows_dwm.rs` for Windows DWM caption styling, `apply_no_window_std`/`apply_no_window_tokio`).
   - `commands/` — Thin Tauri IPC command modules (`engine_cmd.rs`, `project_cmd.rs`, `settings_cmd.rs`, `build_cmd.rs`, `serial_cmd.rs`, `config_cmd.rs`, `lib_cmd.rs`, `mpy_cmd.rs`, `doctor_cmd.rs`, `pinout_cmd.rs`, `debug_cmd.rs`, `lsp_cmd.rs`, `snapshot_cmd.rs`).
 - `src/`
   - `styles/tokens.css`, `styles/themes.ts` — Semantic CSS custom properties and 5 built-in + community theme presets.
@@ -69,8 +69,8 @@ Zero-bloat, hardware-first desktop IDE for embedded systems (C++ via PlatformIO 
   - `search_libraries(query)`, `install_library(projectPath, libSpec)`, `uninstall_library(projectPath, libName)`, `list_installed_libraries(projectPath)`, `list_installed_libraries_grouped(projectPath)`
 - **MicroPython (`mpy_cmd.rs` / `engine/mpremote.rs`)**
   - `mpy_list_files(port)`, `mpy_upload_file(port, localPath, remotePath)`, `mpy_run_file(port, localPath)`
-- **Connection Doctor & Pinouts (`doctor_cmd.rs` / `os/drivers_win.rs`, `pinout_cmd.rs`)**
-  - `run_connection_doctor()` → `ConnectionDoctorReport`
+- **Connection Doctor & Pinouts (`doctor_cmd.rs` / `os/drivers.rs`, `pinout_cmd.rs`)**
+  - `run_connection_doctor()` → `ConnectionDoctorReport` (USB bridge ID, port lock check, Windows PnP driver check, Linux `dialout`/`uucp` group check without `systemd` dependency)
   - `list_custom_pinouts()`, `save_custom_pinout(id, jsonContent)`, `delete_custom_pinout(id)` (`~/.fluxon/custom-boards.json`, plus legacy `<app_data_dir>/pinouts/*.json`)
 - **Pro Suite Debug & Analysis (`debug_cmd.rs`)**
   - `decode_esp32_backtrace(projectPath, backtraceText)` → `DecodedFrame[]`
@@ -94,8 +94,7 @@ Zero-bloat, hardware-first desktop IDE for embedded systems (C++ via PlatformIO 
 3. **IPC Boundary:** React components must never call `@tauri-apps/api/core` `invoke()` directly—always go through `src/api/tauri.ts`.
 4. **Design Tokens Only:** Never hardcode hex colors or font families in components; reference `tokens.css` variables via Tailwind `fluxon-*` classes or CSS `var(--...)`.
 5. **Structured Errors:** All Tauri commands must return `Result<T, FluxonError>` and log failures to `fluxon.log`.
-6. **Release Bundle Safety & Lite Mode:** All writable state lives in `app_data_dir()` (never CWD), `[profile.release]` uses LTO + strip, NSIS/MSI installers bundle `binaries/uv` with `downloadBootstrapper` WebView2 fallback, secondary panels use `React.lazy`, and `liteMode` disables `clangd` + heavy editor/UI effects for low-end machines.
-6. **Release Bundle Safety & Lite Mode:** All writable state lives in `app_data_dir()` (never CWD), `[profile.release]` uses LTO + strip, NSIS/MSI installers bundle `binaries/uv` with `downloadBootstrapper` WebView2 fallback, secondary panels use `React.lazy`, and `liteMode` disables `clangd` + heavy editor/UI effects for low-end machines.
+6. **Release Bundle Safety, Linux CI & Lite Mode:** All writable state lives in `app_data_dir()` (never CWD), `[profile.release]` uses LTO + strip, installers bundle `binaries/uv` (`uv-x86_64-pc-windows-msvc.exe` on Windows; `uv-x86_64-unknown-linux-gnu` on `ubuntu-22.04` CI with `NO_STRIP=true` and `WEBKIT_DISABLE_DMABUF_RENDERER=1` Wayland+NVIDIA guard in `main.rs`), secondary panels use `React.lazy`, and `liteMode` disables `clangd` + heavy editor/UI effects.
 
 ## Future Roadmap Hooks
 

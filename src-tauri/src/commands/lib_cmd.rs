@@ -201,8 +201,7 @@ pub async fn install_library(
     cmd.current_dir(&project_dir)
         .args(["pkg", "install", "-l", spec]);
 
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_tokio(&mut cmd);
 
     logger::log_info(
         &state.app_data_dir,

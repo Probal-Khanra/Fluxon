@@ -204,8 +204,7 @@ async fn run_pio_init(
             .arg(format!("framework={fw}"));
     }
 
-    #[cfg(target_os = "windows")]
-    cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+    crate::os::apply_no_window_tokio(&mut cmd);
 
     logger::log_info(
         &state.app_data_dir,
@@ -747,14 +746,13 @@ pub async fn reveal_in_explorer(path: String) -> Result<(), FluxonError> {
 
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
         let mut cmd = std::process::Command::new("explorer.exe");
         if target.is_dir() {
             cmd.arg(&target);
         } else {
             cmd.arg(format!("/select,{}", target.display()));
         }
-        cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+        crate::os::apply_no_window_std(&mut cmd);
         cmd.spawn().map_err(|e| {
             FluxonError::io("commands::project_cmd", "Failed to open Windows Explorer", e)
         })?;

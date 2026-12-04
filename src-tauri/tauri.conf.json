@@ -27,7 +27,7 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis", "msi", "deb", "rpm", "appimage"],
     "externalBin": [
       "binaries/uv"
     ],

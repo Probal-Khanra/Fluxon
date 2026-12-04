@@ -53,6 +53,13 @@ fn enumerate_ports() -> Result<Vec<SerialPortInfo>, FluxonError> {
 
     let mut result = Vec::with_capacity(ports.len());
     for port in ports {
+        #[cfg(target_os = "linux")]
+        if port.port_name.starts_with("/dev/ttyS")
+            && !matches!(port.port_type, SerialPortType::UsbPort(_))
+        {
+            continue;
+        }
+
         let (description, vid, pid, manufacturer, serial_number) = match port.port_type {
             SerialPortType::UsbPort(usb) => {
                 let desc = usb
