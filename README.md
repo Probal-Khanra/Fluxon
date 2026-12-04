@@ -1,21 +1,34 @@
 <div align="center">
 
+<img src="./src-tauri/icons/128x128.png" alt="Fluxon Logo" width="64" />
+
 # Fluxon
 
 **Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython — built with Rust & Tauri v2.**
 
 [![Release](https://img.shields.io/badge/release-v1.2.0-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-3b82f6?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
-[![Stack](https://img.shields.io/badge/stack-Rust%20%C2%B7%20Tauri%20v2%20%C2%B7%20React%20%C2%B7%20TypeScript-a855f7?style=flat-square)](#build-from-source--project-architecture)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-181b22?style=flat-square&labelColor=0c0d10)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
+[![Stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2-181b22?style=flat-square&labelColor=0c0d10)](#build-from-source--project-architecture)
 
-[Download](#download--windows-installation-guide) · [Features](#complete-feature-showcase) · [Why Fluxon?](#why-fluxon) · [Serial Monitor Guide](#serial-monitor--quick-send-macros-guide) · [Build from Source](#build-from-source--project-architecture)
+[Download](#download--windows-installation-guide) · [Quick Start](#quick-start-in-60-seconds) · [Features](#complete-feature-showcase) · [Why Fluxon?](#why-fluxon) · [Serial Monitor Guide](#serial-monitor--quick-send-macros-guide) · [Build from Source](#build-from-source--project-architecture)
 
 <br />
 
-<img src="./docs/screenshots/start-screen.png" alt="Fluxon Start Screen — Recent Projects with Pin/Remove Actions and Quick Actions" width="100%" />
+<img src="./docs/screenshots/workspace.jpg" alt="Fluxon IDE Workspace — Monaco Editor, Build Output, and Interactive ESP32 Pinout Viewer" width="100%" />
 
 </div>
+
+---
+
+## Quick Start in 60 Seconds
+
+1. **Download & Run:** Grab `Fluxon_1.2.0_x64-setup.exe` from [Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest) (if Windows SmartScreen appears, click **More info → Run anyway**).
+2. **Open or Scaffold:** Create an ESP32, STM32, Arduino, or MicroPython project—Fluxon provisions isolated Python 3.12 + PlatformIO automatically via bundled `uv`.
+3. **Compile & Flash:** Plug in your board (auto-detected via USB VID/PID) and click **Flash**—or push wirelessly over Wi-Fi OTA.
+
+> [!TIP]
+> Press `Ctrl+K` (`⌘K` on macOS) anywhere in Fluxon to open the Command Palette for instant access to boards, snapshots, snippets, and tools.
 
 ---
 
@@ -34,30 +47,57 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
 
 ## Complete Feature Showcase
 
-### Core Editor & Intelligence
-- **Monaco Editor + Embedded IntelliSense:** Live `clangd` C/C++ language server integration (`compile_commands.json` generation) and offline MicroPython stubs.
-- **Click-to-Jump Compiler Errors:** GCC/PlatformIO `file:line:col` errors in Build Output are clickable links that jump straight to the exact line and column in Monaco.
-- **Hardware Snippet Vault:** Cursor-positioned insertion for I2C scanners, non-blocking `millis()` timers, ESP32 Wi-Fi auto-reconnect, ESP-NOW, deep sleep, and MicroPython IRQs.
-- **Project Explorer & Ergonomics:** Active target-folder selection (`+File` / `+Folder` in selected directory), right-click file actions (Rename, Delete, Reveal in Explorer), `.ino` Arduino sketch importer, Firmware Snapshots, clean `.zip` export, and responsive half-screen split layout.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Native Rust + Tauri v2 Engine</strong><br />
+      <sub>Instant startup, zero Electron bloat, and a dedicated <strong>Lite Mode</strong> that suspends heavy background services on low-end laptops.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Zero-Config <code>uv</code> Toolchain</strong><br />
+      <sub>Isolated Python 3.12, PlatformIO Core, <code>mpremote</code>, and live <code>clangd</code> C++ IntelliSense with zero global <code>PATH</code> conflicts.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Interactive Pinouts &amp; Visual Board Builder</strong><br />
+      <sub>Pan/zoom board diagrams, bus filters, and a GUI custom board creator (<code>~/.fluxon/custom-boards.json</code>) with live SVG preview.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Wireless OTA &amp; LittleFS Uploader</strong><br />
+      <sub>Auto-discovers <code>_arduino._tcp.local</code> mDNS targets in the Port Selector plus 1-click <code>data/</code> filesystem <code>buildfs</code> / <code>uploadfs</code>.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Serial Monitor, Macros &amp; Live Plotter</strong><br />
+      <sub>Timestamps, ASCII/HEX view, live <code>.log</code> capture, DTR/RTS reset pulses, Quick-Send Macros, and multi-channel real-time graphing.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Hardware Diagnostics Suite</strong><br />
+      <sub>ESP32 Crash Backtrace Decoder, ELF Flash/RAM Memory Map Analyzer, Hardware Calculators, and USB-UART Connection Doctor.</sub>
+    </td>
+  </tr>
+</table>
 
-<div align="center">
-  <img src="./docs/screenshots/workspace.jpg" alt="Fluxon IDE Workspace — Monaco Editor, Build Output, and Interactive ESP32 Pinout Viewer" width="92%" />
-</div>
+<br />
 
-### Interactive Pinouts & Visual Custom Board Builder (`v1.2.0`)
-- **Built-In Board Diagrams:** ESP32 DevKit V1 (30-pin & 38-pin), ESP32-S3, ESP32-C3 SuperMini, Seeed XIAO ESP32C3, STM32 Blue Pill, and Arduino Uno.
-- **Pan, Zoom & Interface Filters:** Scroll-wheel zoom, click-and-drag panning, bus filters (`I2C`, `SPI`, `UART`, `ADC`, `PWM`, `Power/GND`, `Strapping/Warn`), and copyable GPIO voltage/warning specs.
-- **Visual Custom Board Pinout Builder GUI:** Create, edit, and permanently store custom boards (`~/.fluxon/custom-boards.json`) using a pin-by-pin visual table editor with live miniature SVG preview—plus an optional Import/Export JSON tab for power users.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/start-screen.png" alt="Fluxon Start Screen" width="100%" /><br />
+      <sub><em>Distraction-free Start Screen with pinned recent projects, compact paths, and one-click project scaffolding.</em></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/workspace.jpg" alt="Fluxon Active Workspace" width="100%" /><br />
+      <sub><em>Unified Workspace: Monaco Editor, clickable Build Output with RAM/Flash pills, and zoomable ESP32 Pinout Viewer.</em></sub>
+    </td>
+  </tr>
+</table>
 
-### Embedded Build, Flash & Wireless OTA (`v1.2.0`)
-- **Locked Right-Edge Execution Bar:** `[env ▾]`, `[Port ▾ + Refresh]`, **Compile**, and **Flash ▾** stay pinned at the far right with USB VID/PID smart port memory and post-build `RAM %` / `Flash %` telemetry pills.
-- **One-Click Wireless OTA Flasher:** Automatically discovers `_arduino._tcp.local.` mDNS boards right inside the Port Selector, with manual IP support and optional per-project saved OTA passwords.
-- **One-Click LittleFS / SPIFFS Filesystem Uploader:** Initialize `<project>/data/`, inspect asset sizes, and run `buildfs` / `uploadfs` in one click.
-- **Concurrent Library Manager:** Install multiple PlatformIO libraries simultaneously with collapsible transitive dependency trees (`+N dependencies`).
+---
 
-### Serial Monitor, Live Plotter & Hardware Diagnostics
-
-#### Serial Monitor & Quick-Send Macros Guide
+## Serial Monitor & Quick-Send Macros Guide
 
 | Control | Function |
 | :--- | :--- |
@@ -69,16 +109,14 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
 | **Line Endings (`\n` / `\r\n`)** | Appends `NL`, `CR`, `CRLF`, or no ending when sending commands from the input bar or macros. |
 | **Quick-Send Macros (`⚡`)** | Save up to 5 one-click command buttons per project in `.fluxon/workspace.json` (click the pencil icon or right-click to edit). |
 
-- **Live Serial Plotter:** Multi-channel real-time graphing for JSON (`{"temp":28.4}`) and `key:value` / CSV streams with pause/resume and auto-scaling.
-- **Diagnostic & Engineering Suite:** One-Click ESP32 Crash / Backtrace Decoder, ELF Flash/RAM Memory Map Analyzer, Hardware Calculators, Connection Doctor (USB-UART driver diagnostics), Live Theme Studio, and **Lite Mode**.
-
 ---
 
 ## Download & Windows Installation Guide
 
 Download the latest standalone Windows `.exe` (NSIS) or `.msi` installer from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)**.
 
-> **Windows Installation Note:** Fluxon is a free, open-source project without a commercial EV code-signing certificate yet, so Windows Defender SmartScreen may display *"Windows protected your PC"*. Click **More info → Run anyway** to proceed.
+> [!NOTE]
+> **Windows SmartScreen:** Fluxon is a free, open-source project without a commercial EV code-signing certificate yet, so Windows Defender SmartScreen may display *"Windows protected your PC"*. Click **More info → Run anyway** to proceed.
 
 To verify your download against the `SHA256SUMS.txt` file attached to each release:
 
