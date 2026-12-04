@@ -111,9 +111,10 @@ jobs:
           mkdir -p src-tauri/binaries
           UV_TARGET="src-tauri/binaries/uv-x86_64-unknown-linux-gnu"
           if [ ! -f "$UV_TARGET" ]; then
+            mkdir -p /tmp/uv-extract
             curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz" -o /tmp/uv-linux.tar.gz
-            tar -xzf /tmp/uv-linux.tar.gz -C /tmp
-            find /tmp -type f -name "uv" -exec cp {} "$UV_TARGET" \;
+            tar -xzf /tmp/uv-linux.tar.gz -C /tmp/uv-extract
+            find /tmp/uv-extract -type f -name "uv" -exec cp {} "$UV_TARGET" \;
             chmod +x "$UV_TARGET"
           fi
 
