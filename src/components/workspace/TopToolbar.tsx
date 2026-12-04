@@ -1,27 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  Bug,
-  Calculator,
   Check,
   ChevronDown,
-  ChevronRight,
-  Cpu,
   Hammer,
-  HardDrive,
-  LayoutGrid,
   Loader2,
-  Package,
+  PanelRight,
   Play,
   RefreshCw,
-  RotateCcw,
   Search,
-  Sliders,
-  SlidersHorizontal,
-  Stethoscope,
-  Terminal,
   Zap,
 } from "lucide-react";
 import { formatTauriError, tauriApi } from "@/api/tauri";
@@ -37,29 +23,6 @@ interface MenuItem {
   action: () => void | Promise<void>;
   disabled?: boolean;
 }
-
-interface PinnedToolDef {
-  id: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  cppOnly?: boolean;
-}
-
-const ALL_PINNABLE_TOOLS: PinnedToolDef[] = [
-  { id: "pinout", label: "Pinout Viewer", icon: Cpu },
-  { id: "libraries", label: "Library Manager", icon: Package, cppOnly: true },
-  { id: "serial", label: "Serial Monitor Toggle", icon: Terminal },
-  { id: "config", label: "Visual platformio.ini", icon: Sliders, cppOnly: true },
-  { id: "calc", label: "Hardware Calc", icon: Calculator },
-  { id: "plotter", label: "Telemetry Plotter", icon: Activity },
-  { id: "crash", label: "Crash Decoder", icon: Bug, cppOnly: true },
-  { id: "memory", label: "Memory Map", icon: HardDrive, cppOnly: true },
-  { id: "doctor", label: "Connection Doctor", icon: Stethoscope },
-  { id: "layout", label: "Fixed / Dockable Toggle", icon: LayoutGrid },
-  { id: "presets", label: "Workspace Presets", icon: SlidersHorizontal },
-];
-
-const DEFAULT_PINNED = ["pinout", "libraries", "serial"];
 
 function FluxonMiniLogo() {
   return (
@@ -85,16 +48,18 @@ function FluxonMiniLogo() {
 
 export function TopToolbar() {
   const setView = useAppStore((s) => s.setView);
-  const layoutMode = useAppStore((s) => s.layoutMode);
-  const setLayoutMode = useAppStore((s) => s.setLayoutMode);
-  const activePersona = useAppStore((s) => s.activePersona);
+  const explorerOpen = useAppStore((s) => s.explorerOpen);
+  const toggleExplorer = useAppStore((s) => s.toggleExplorer);
+  const rightDockOpen = useAppStore((s) => s.rightDockOpen);
+  const toggleRightDock = useAppStore((s) => s.toggleRightDock);
+  const bottomPanelOpen = useAppStore((s) => s.bottomPanelOpen);
+  const toggleBottomPanel = useAppStore((s) => s.toggleBottomPanel);
   const openWorkspaceTool = useAppStore((s) => s.openWorkspaceTool);
   const setActiveModal = useAppStore((s) => s.setActiveModal);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
-  const settings = useAppStore((s) => s.settings);
-  const applySettings = useAppStore((s) => s.applySettings);
   const ports = useAppStore((s) => s.ports);
   const setPorts = useAppStore((s) => s.setPorts);
+  const activeProject = useAppStore((s) => s.activeProject);
 
   const projectPath = useProjectStore((s) => s.projectPath);
   const projectName = useProjectStore((s) => s.projectName);
@@ -106,33 +71,28 @@ export function TopToolbar() {
   const boardEnv = useProjectStore((s) => s.boardEnv);
   const setBoardEnv = useProjectStore((s) => s.setBoardEnv);
   const pioEnvs = useProjectStore((s) => s.pioEnvs);
-  const serialConnected = useProjectStore((s) => s.serialConnected);
   const setSerialConnected = useProjectStore((s) => s.setSerialConnected);
   const buildState = useProjectStore((s) => s.buildState);
   const setBuildState = useProjectStore((s) => s.setBuildState);
-  const terminalTab = useProjectStore((s) => s.terminalTab);
   const setTerminalTab = useProjectStore((s) => s.setTerminalTab);
   const activeTabPath = useProjectStore((s) => s.activeTabPath);
   const openTabs = useProjectStore((s) => s.openTabs);
   const saveTab = useProjectStore((s) => s.saveTab);
   const saveAllDirtyTabs = useProjectStore((s) => s.saveAllDirtyTabs);
-  const refreshFileTree = useProjectStore((s) => s.refreshFileTree);
   const resetProject = useProjectStore((s) => s.resetProject);
 
   const [refreshing, setRefreshing] = useState(false);
   const [toolbarError, setToolbarError] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSubmenu, setActiveSubmenu] = useState<string>("File");
+  const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [flashMenuOpen, setFlashMenuOpen] = useState(false);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [presetsOpen, setPresetsOpen] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const flashMenuRef = useRef<HTMLDivElement>(null);
-  const customizeRef = useRef<HTMLDivElement>(null);
 
   const activeTab = openTabs.find((t) => t.path === activeTabPath) ?? null;
-  const pinnedIds = settings.toolbarPinned ?? DEFAULT_PINNED;
+  const isMac =
+    typeof navigator !== "undefined" &&
+    navigator.platform.toLowerCase().includes("mac");
 
   const refreshPorts = async () => {
     setRefreshing(true);
@@ -155,42 +115,25 @@ export function TopToolbar() {
     const onDocMouseDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (menuRef.current && !menuRef.current.contains(target)) {
-        setMenuOpen(false);
+        setActiveMenu(null);
       }
       if (flashMenuRef.current && !flashMenuRef.current.contains(target)) {
         setFlashMenuOpen(false);
       }
-      if (customizeRef.current && !customizeRef.current.contains(target)) {
-        setCustomizeOpen(false);
-        setPresetsOpen(false);
+    };
+    const onDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveMenu(null);
+        setFlashMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocMouseDown);
-    return () => document.removeEventListener("mousedown", onDocMouseDown);
+    document.addEventListener("keydown", onDocKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocMouseDown);
+      document.removeEventListener("keydown", onDocKeyDown);
+    };
   }, []);
-
-  const persistPinned = async (nextPinned: string[]) => {
-    const nextSettings = { ...settings, toolbarPinned: nextPinned };
-    applySettings(nextSettings);
-    await tauriApi.settings.save(nextSettings).catch(() => {});
-  };
-
-  const togglePinnedItem = (id: string) => {
-    const next = pinnedIds.includes(id)
-      ? pinnedIds.filter((x) => x !== id)
-      : [...pinnedIds, id];
-    void persistPinned(next);
-  };
-
-  const movePinnedItem = (id: string, dir: -1 | 1) => {
-    const idx = pinnedIds.indexOf(id);
-    if (idx === -1) return;
-    const targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= pinnedIds.length) return;
-    const next = [...pinnedIds];
-    [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
-    void persistPinned(next);
-  };
 
   const handleBackToHub = async () => {
     await tauriApi.serial.close().catch(() => {});
@@ -266,88 +209,6 @@ export function TopToolbar() {
     }
   };
 
-  const handleToggleSerialQuick = async () => {
-    if (serialConnected) {
-      await tauriApi.serial.close().catch(() => {});
-      setSerialConnected(false);
-      return;
-    }
-    setTerminalTab("serial");
-    if (!selectedPort) return;
-    try {
-      await tauriApi.serial.open(selectedPort, baudRate);
-      setSerialConnected(true);
-    } catch (err) {
-      setToolbarError(formatTauriError(err));
-    }
-  };
-
-  const applyWorkspacePreset = (preset: "coding" | "debug" | "wiring") => {
-    setPresetsOpen(false);
-    if (preset === "coding") {
-      openWorkspaceTool("code");
-      setTerminalTab("build");
-    } else if (preset === "debug") {
-      openWorkspaceTool("plotter");
-      if (projectMode === "cpp") openWorkspaceTool("crash");
-      setTerminalTab("serial");
-    } else if (preset === "wiring") {
-      openWorkspaceTool("pinouts");
-      openWorkspaceTool("calculator");
-    }
-  };
-
-  const runPinnedTool = (id: string) => {
-    switch (id) {
-      case "pinout":
-        openWorkspaceTool("pinouts");
-        break;
-      case "libraries":
-        openWorkspaceTool("libraries");
-        break;
-      case "config":
-        openWorkspaceTool("config");
-        break;
-      case "calc":
-        openWorkspaceTool("calculator");
-        break;
-      case "plotter":
-        openWorkspaceTool("plotter");
-        break;
-      case "crash":
-        openWorkspaceTool("crash");
-        break;
-      case "memory":
-        openWorkspaceTool("memory");
-        break;
-      case "serial":
-        void handleToggleSerialQuick();
-        break;
-      case "doctor":
-        setActiveModal("doctor");
-        break;
-      case "layout":
-        setLayoutMode(layoutMode === "fixed" ? "dockable" : "fixed");
-        break;
-      case "presets":
-        setPresetsOpen((p) => !p);
-        break;
-    }
-  };
-
-  const isPinnedActive = (id: string): boolean => {
-    if (id === "pinout") return activePersona === "pinouts";
-    if (id === "libraries") return activePersona === "libraries";
-    if (id === "config") return activePersona === "config";
-    if (id === "calc") return activePersona === "calculator";
-    if (id === "plotter") return activePersona === "plotter";
-    if (id === "crash") return activePersona === "crash";
-    if (id === "memory") return activePersona === "memory";
-    if (id === "serial") return serialConnected || terminalTab === "serial";
-    if (id === "layout") return layoutMode === "dockable";
-    return false;
-  };
-
   const handleExportCleanZip = async () => {
     if (!projectPath) return;
     const defaultName = `${projectName || "fluxon-project"}.zip`;
@@ -360,10 +221,56 @@ export function TopToolbar() {
     }
   };
 
+  const dispatchEditorAction = (
+    action: "undo" | "redo" | "find" | "replace" | "format"
+  ) => {
+    window.dispatchEvent(
+      new CustomEvent("fluxon:editor-action", { detail: { action } })
+    );
+  };
+
+  const adjustZoom = (delta: number | "reset") => {
+    if (delta === "reset") {
+      document.documentElement.style.zoom = "1";
+      return;
+    }
+    const cur = parseFloat(document.documentElement.style.zoom || "1") || 1;
+    const next = Math.max(0.7, Math.min(1.5, Number((cur + delta).toFixed(2))));
+    document.documentElement.style.zoom = String(next);
+  };
+
+  const handleOpenFolderFromMenu = async () => {
+    const folder = await tauriApi.dialogs.pickFolder("Open Embedded Project");
+    if (!folder) return;
+    try {
+      const project = await tauriApi.project.open(folder);
+      await useProjectStore.getState().loadProject(project);
+      useAppStore.getState().setActiveProject(project);
+    } catch (err) {
+      setToolbarError(formatTauriError(err));
+    }
+  };
+
   const menus: Record<string, MenuItem[]> = {
     File: [
       {
-        label: "Save Active File",
+        label: "New File",
+        shortcut: "Ctrl+N",
+        action: () => {
+          if (!explorerOpen) toggleExplorer();
+          window.dispatchEvent(new CustomEvent("fluxon:new-file"));
+        },
+      },
+      {
+        label: "New Project",
+        action: () => void handleBackToHub(),
+      },
+      {
+        label: "Open Folder...",
+        action: () => void handleOpenFolderFromMenu(),
+      },
+      {
+        label: "Save",
         shortcut: "Ctrl+S",
         disabled: !activeTabPath,
         action: () => {
@@ -371,7 +278,7 @@ export function TopToolbar() {
         },
       },
       {
-        label: "Save All Files",
+        label: "Save All",
         action: () => void saveAllDirtyTabs(),
       },
       {
@@ -380,19 +287,40 @@ export function TopToolbar() {
         action: () => void handleExportCleanZip(),
       },
       {
-        label: "Settings",
-        action: () => setActiveModal("settings"),
-      },
-      {
-        label: "Return to Start Screen",
+        label: "Close Project",
         action: () => void handleBackToHub(),
       },
     ],
     Edit: [
       {
-        label: "Command Palette",
-        shortcut: "Ctrl+K",
-        action: () => setCommandPaletteOpen(true),
+        label: "Undo",
+        shortcut: "Ctrl+Z",
+        disabled: !activeTabPath,
+        action: () => dispatchEditorAction("undo"),
+      },
+      {
+        label: "Redo",
+        shortcut: "Ctrl+Y",
+        disabled: !activeTabPath,
+        action: () => dispatchEditorAction("redo"),
+      },
+      {
+        label: "Find",
+        shortcut: "Ctrl+F",
+        disabled: !activeTabPath,
+        action: () => dispatchEditorAction("find"),
+      },
+      {
+        label: "Replace",
+        shortcut: "Ctrl+H",
+        disabled: !activeTabPath,
+        action: () => dispatchEditorAction("replace"),
+      },
+      {
+        label: "Format Document",
+        shortcut: "Shift+Alt+F",
+        disabled: !activeTabPath,
+        action: () => dispatchEditorAction("format"),
       },
       {
         label: "Insert Hardware Snippet...",
@@ -401,14 +329,21 @@ export function TopToolbar() {
     ],
     Project: [
       {
-        label: "Visual platformio.ini Config",
-        disabled: projectMode !== "cpp",
-        action: () => openWorkspaceTool("config"),
+        label: "Compile",
+        disabled: projectMode !== "cpp" || buildState !== "idle",
+        action: () => void handleCompile(),
       },
       {
-        label: "Library Manager",
-        disabled: projectMode !== "cpp",
-        action: () => openWorkspaceTool("libraries"),
+        label: projectMode === "micropython" ? "Upload & Run" : "Flash",
+        disabled: buildState !== "idle",
+        action: () => void handleFlash(false),
+      },
+      {
+        label: "Clean Build",
+        disabled: projectMode !== "cpp" || !projectPath,
+        action: () => {
+          if (projectPath) void tauriApi.config.cleanBuildCache(projectPath);
+        },
       },
       {
         label: "Save Firmware Snapshot",
@@ -423,115 +358,98 @@ export function TopToolbar() {
         action: () => setActiveModal("snapshots"),
       },
       {
-        label: "Clean Build Cache",
-        disabled: projectMode !== "cpp" || !projectPath,
-        action: () => {
-          if (projectPath) void tauriApi.config.cleanBuildCache(projectPath);
-        },
-      },
-      {
-        label: "Regenerate IntelliSense (compiledb)",
-        disabled: projectMode !== "cpp" || !projectPath,
-        action: () => {
-          if (projectPath) void lspClient.startForProject(projectPath, false);
-        },
-      },
-      {
-        label: "Refresh File Explorer",
-        action: () => void refreshFileTree(),
-      },
-    ],
-    Build: [
-      {
-        label: "Compile Project",
-        disabled: projectMode !== "cpp" || buildState !== "idle",
-        action: () => void handleCompile(),
-      },
-      {
-        label: projectMode === "micropython" ? "Upload & Run" : "Flash Board",
-        disabled: buildState !== "idle",
-        action: () => void handleFlash(false),
-      },
-      {
-        label: "Flash & Open Serial Monitor",
-        disabled: buildState !== "idle",
-        action: () => void handleFlash(true),
-      },
-      {
-        label: "Erase Flash",
-        disabled: projectMode !== "cpp" || buildState !== "idle",
-        action: () => void handleEraseFlash(),
-      },
-    ],
-    Tools: [
-      {
-        label: "Serial Telemetry Plotter",
-        action: () => openWorkspaceTool("plotter"),
-      },
-      {
-        label: "ESP32 Crash Decoder",
+        label: "Open platformio.ini",
         disabled: projectMode !== "cpp",
-        action: () => openWorkspaceTool("crash"),
-      },
-      {
-        label: "ELF Flash & RAM Memory Map",
-        disabled: projectMode !== "cpp",
-        action: () => openWorkspaceTool("memory"),
-      },
-      {
-        label: "Board Pinout Viewer",
-        action: () => openWorkspaceTool("pinouts"),
-      },
-      {
-        label: "Hardware Quick-Calc",
-        action: () => openWorkspaceTool("calculator"),
-      },
-      {
-        label: "Board Connection Doctor",
-        action: () => setActiveModal("doctor"),
+        action: () => openWorkspaceTool("config"),
       },
     ],
     View: [
       {
-        label: "Fixed Layout",
-        checked: layoutMode === "fixed",
-        action: () => setLayoutMode("fixed"),
+        label: "Toggle Explorer",
+        shortcut: "Ctrl+B",
+        checked: explorerOpen,
+        action: () => toggleExplorer(),
       },
       {
-        label: "Dockable Layout",
-        checked: layoutMode === "dockable",
-        action: () => setLayoutMode("dockable"),
+        label: "Toggle Right Tool Dock",
+        checked: rightDockOpen,
+        action: () => toggleRightDock(),
       },
       {
-        label: "Appearance & Themes",
-        action: () => setActiveModal("settings"),
+        label: "Toggle Bottom Panel",
+        shortcut: "Ctrl+`",
+        checked: bottomPanelOpen,
+        action: () => toggleBottomPanel(),
       },
       {
-        label: "Customize Top Bar",
-        action: () => setCustomizeOpen(true),
+        label: "Zoom In",
+        shortcut: "Ctrl+=",
+        action: () => adjustZoom(0.1),
       },
       {
-        label: "Focus Build Output",
-        action: () => setTerminalTab("build"),
+        label: "Zoom Out",
+        shortcut: "Ctrl+-",
+        action: () => adjustZoom(-0.1),
       },
       {
-        label: "Focus Serial Monitor",
-        action: () => setTerminalTab("serial"),
+        label: "Reset Zoom",
+        shortcut: "Ctrl+0",
+        action: () => adjustZoom("reset"),
+      },
+      {
+        label: "Command Palette",
+        shortcut: isMac ? "⌘K" : "Ctrl+K",
+        action: () => setCommandPaletteOpen(true),
+      },
+    ],
+    Tools: [
+      {
+        label: "Library Manager",
+        disabled: projectMode !== "cpp",
+        action: () => openWorkspaceTool("libraries"),
+      },
+      {
+        label: "Pinout Viewer",
+        action: () => openWorkspaceTool("pinouts"),
+      },
+      {
+        label: "Memory Map",
+        disabled: projectMode !== "cpp",
+        action: () => openWorkspaceTool("memory"),
+      },
+      {
+        label: "Crash Decoder",
+        disabled: projectMode !== "cpp",
+        action: () => openWorkspaceTool("crash"),
+      },
+      {
+        label: "Telemetry Plotter",
+        action: () => setTerminalTab("plotter"),
+      },
+      {
+        label: "Hardware Calculators",
+        action: () => openWorkspaceTool("calculator"),
+      },
+      {
+        label: "Connection Doctor",
+        action: () => setActiveModal("doctor"),
       },
     ],
     Help: [
+      {
+        label: "Serial Monitor & Macros Guide",
+        action: () => {
+          setTerminalTab("serial");
+          window.setTimeout(() => {
+            window.dispatchEvent(new CustomEvent("fluxon:open-serial-guide"));
+          }, 30);
+        },
+      },
       {
         label: "Check for Updates...",
         action: async () => {
           const res = await checkForAppUpdate(false);
           if (res.error) setToolbarError(res.error);
-        },
-      },
-      {
-        label: "Copy AI Debug Report",
-        action: async () => {
-          const report = await tauriApi.diagnostics.getReport();
-          await navigator.clipboard.writeText(report);
         },
       },
       {
@@ -544,100 +462,78 @@ export function TopToolbar() {
   const hasPorts = ports.length > 0 && Boolean(selectedPort);
 
   return (
-    <header
-      onContextMenu={(e) => {
-        e.preventDefault();
-        setCustomizeOpen(true);
-      }}
-      className="h-10 px-3 bg-fluxon-surface border-b border-fluxon-border flex items-center justify-between gap-3 shrink-0 select-none"
-    >
-      {/* Left: Compact Fluxon Menu + Subtle Breadcrumb */}
-      <div className="flex items-center gap-2.5 min-w-0" ref={menuRef}>
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            title="Fluxon Menu"
-            className={`h-7 px-2 rounded inline-flex items-center gap-1.5 text-xs transition-colors ${
-              menuOpen
-                ? "bg-fluxon-elevated text-fluxon-text"
-                : "text-fluxon-text hover:bg-fluxon-elevated"
-            }`}
-          >
-            <FluxonMiniLogo />
-            <ChevronDown className="w-3 h-3 text-fluxon-muted" />
-          </button>
+    <header className="h-10 px-2 bg-fluxon-surface border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0 select-none">
+      {/* Left Zone: Brand + Visible Menu Strip */}
+      <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
+        <button
+          type="button"
+          onClick={() => void handleBackToHub()}
+          title="Return to Start Screen"
+          className="h-7 px-1.5 rounded inline-flex items-center justify-center text-fluxon-text hover:bg-fluxon-elevated transition-colors shrink-0"
+        >
+          <FluxonMiniLogo />
+        </button>
 
-          {menuOpen && (
-            <div className="absolute left-0 top-full mt-1 flex bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl z-50 overflow-hidden">
-              <div className="w-32 py-1 border-r border-fluxon-border bg-fluxon-bg/40">
-                {Object.keys(menus).map((category) => (
-                  <button
-                    key={category}
-                    type="button"
-                    onMouseEnter={() => setActiveSubmenu(category)}
-                    onClick={() => setActiveSubmenu(category)}
-                    className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between transition-colors ${
-                      activeSubmenu === category
-                        ? "bg-fluxon-elevated text-fluxon-text"
-                        : "text-fluxon-muted hover:text-fluxon-text"
-                    }`}
-                  >
-                    <span>{category}</span>
-                    <ChevronRight className="w-3 h-3 text-fluxon-dim" />
-                  </button>
-                ))}
-              </div>
+        <nav className="flex items-center gap-0.5 shrink-0">
+          {Object.keys(menus).map((category) => {
+            const isOpen = activeMenu === category;
+            return (
+              <div key={category} className="relative">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveMenu((prev) => (prev === category ? null : category))
+                  }
+                  onMouseEnter={() => {
+                    if (activeMenu !== null) setActiveMenu(category);
+                  }}
+                  className={`h-7 px-2 rounded text-xs whitespace-nowrap transition-colors ${
+                    isOpen
+                      ? "bg-fluxon-elevated text-fluxon-text"
+                      : "text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated/60"
+                  }`}
+                >
+                  {category}
+                </button>
 
-              <div className="w-60 py-1">
-                {(menus[activeSubmenu] ?? []).map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    disabled={item.disabled}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      void item.action();
-                    }}
-                    className="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-3 text-fluxon-text hover:bg-fluxon-elevated disabled:opacity-40 disabled:pointer-events-none"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="w-3.5 flex items-center justify-center">
-                        {item.checked && (
-                          <Check className="w-3 h-3 text-fluxon-accent" />
+                {isOpen && (
+                  <div className="absolute left-0 top-full mt-1 w-64 py-1 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl z-50">
+                    {menus[category].map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        disabled={item.disabled}
+                        onClick={() => {
+                          setActiveMenu(null);
+                          void item.action();
+                        }}
+                        className="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-3 text-fluxon-text hover:bg-fluxon-elevated disabled:opacity-40 disabled:pointer-events-none"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="w-3.5 flex items-center justify-center">
+                            {item.checked && (
+                              <Check className="w-3 h-3 text-fluxon-accent" />
+                            )}
+                          </span>
+                          <span>{item.label}</span>
+                        </span>
+                        {item.shortcut && (
+                          <span className="text-[10px] font-mono text-fluxon-dim">
+                            {item.shortcut}
+                          </span>
                         )}
-                      </span>
-                      <span>{item.label}</span>
-                    </span>
-                    {item.shortcut && (
-                      <span className="text-[10px] font-mono text-fluxon-dim">
-                        {item.shortcut}
-                      </span>
-                    )}
-                  </button>
-                ))}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-          )}
-        </div>
-
-        <div className="hidden md:flex items-center gap-1.5 text-xs font-mono text-fluxon-muted truncate max-w-[220px]">
-          <span className="text-fluxon-text truncate">
-            {projectName || "Fluxon"}
-          </span>
-          {activeTab && (
-            <>
-              <span className="text-fluxon-dim">/</span>
-              <span className="truncate text-fluxon-muted">
-                {activeTab.name}
-              </span>
-            </>
-          )}
-        </div>
+            );
+          })}
+        </nav>
 
         {toolbarError && (
           <span
-            className="text-[11px] font-mono text-fluxon-accent truncate max-w-[160px]"
+            className="ml-2 text-[11px] font-mono text-fluxon-accent truncate max-w-[160px]"
             title={toolbarError}
           >
             {toolbarError}
@@ -645,29 +541,49 @@ export function TopToolbar() {
         )}
       </div>
 
-      {/* Center: Borderless Low-Contrast Command Trigger */}
+      {/* Center Zone: Responsive Command Palette Trigger */}
       <button
         type="button"
         onClick={() => setCommandPaletteOpen(true)}
-        className="hidden sm:flex h-7 flex-1 max-w-md items-center justify-between gap-3 px-3 rounded-md bg-fluxon-bg/70 hover:bg-fluxon-elevated text-xs text-fluxon-muted hover:text-fluxon-text transition-colors"
+        title={`Search or run command (${isMac ? "⌘K" : "Ctrl+K"})`}
+        className="flex h-7 flex-1 min-w-[36px] max-w-[280px] mx-2 items-center justify-between gap-2 px-2.5 rounded-md bg-fluxon-bg/70 hover:bg-fluxon-elevated border border-fluxon-border/70 text-xs text-fluxon-muted hover:text-fluxon-text transition-colors overflow-hidden"
       >
-        <span className="flex items-center gap-2 truncate">
+        <span className="flex items-center gap-2 min-w-0 truncate">
           <Search className="w-3.5 h-3.5 text-fluxon-dim shrink-0" />
-          <span className="truncate">Search or run command...</span>
+          <span className="hidden xl:inline truncate">
+            Search or run command...
+          </span>
+          <span className="hidden lg:inline xl:hidden truncate">
+            Search...
+          </span>
         </span>
-        <span className="text-[10px] font-mono text-fluxon-dim shrink-0">
-          Ctrl+K
+        <span className="hidden lg:inline text-[10px] font-mono text-fluxon-dim shrink-0">
+          {isMac ? "⌘K" : "Ctrl+K"}
         </span>
       </button>
 
-      {/* Right: [env] + Ghost Port + Compile + Split Flash + Hairline + Pinned Tools */}
+      {/* Right Zone: Locked Execution Anchor */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {/* PlatformIO [env] Switcher */}
+        <button
+          type="button"
+          onClick={() => toggleRightDock()}
+          title={rightDockOpen ? "Hide Right Tool Dock" : "Show Right Tool Dock"}
+          className={`h-7 w-7 inline-flex items-center justify-center rounded transition-colors ${
+            rightDockOpen
+              ? "bg-fluxon-elevated/80 text-fluxon-text"
+              : "text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated"
+          }`}
+        >
+          <PanelRight className="w-3.5 h-3.5" />
+        </button>
+
         {projectMode === "cpp" && pioEnvs.length > 0 && (
           <select
             value={boardEnv ?? pioEnvs[0]}
             onChange={(e) => setBoardEnv(e.target.value)}
-            title="Active PlatformIO [env] Target"
+            title={`Active PlatformIO [env] Target${
+              activeProject?.board ? ` · Board: ${activeProject.board}` : ""
+            }`}
             className="h-7 px-1.5 rounded bg-transparent hover:bg-fluxon-elevated text-xs font-mono text-fluxon-muted hover:text-fluxon-text focus:outline-none max-w-[115px] cursor-pointer"
           >
             {pioEnvs.map((env) => (
@@ -682,7 +598,6 @@ export function TopToolbar() {
           </select>
         )}
 
-        {/* Ghost COM Port Selector */}
         <div className="h-7 flex items-center rounded hover:bg-fluxon-elevated transition-colors px-1.5">
           <span
             className={`w-1.5 h-1.5 rounded-full mr-1.5 shrink-0 ${
@@ -699,7 +614,7 @@ export function TopToolbar() {
                 chosen?.pid ?? null
               );
             }}
-            className="bg-transparent text-xs font-mono text-fluxon-muted hover:text-fluxon-text focus:outline-none max-w-[120px] cursor-pointer"
+            className="bg-transparent text-xs font-mono text-fluxon-muted hover:text-fluxon-text focus:outline-none max-w-[125px] cursor-pointer"
           >
             <option value="" className="bg-fluxon-surface text-fluxon-text">
               No Port
@@ -726,7 +641,6 @@ export function TopToolbar() {
           </button>
         </div>
 
-        {/* Ghost Compile */}
         {projectMode === "cpp" && (
           <button
             type="button"
@@ -743,7 +657,6 @@ export function TopToolbar() {
           </button>
         )}
 
-        {/* Fusion-Style Split Flash Button */}
         <div className="relative inline-flex items-center" ref={flashMenuRef}>
           <button
             type="button"
@@ -817,148 +730,6 @@ export function TopToolbar() {
               >
                 Regenerate IntelliSense (compiledb)
               </button>
-            </div>
-          )}
-        </div>
-
-        <div className="w-px h-4 bg-fluxon-border mx-0.5" />
-
-        {/* Pinned Quick-Access Tools + Customize Popover */}
-        <div className="relative flex items-center gap-0.5" ref={customizeRef}>
-          {pinnedIds.map((id) => {
-            const def = ALL_PINNABLE_TOOLS.find((t) => t.id === id);
-            if (!def) return null;
-            if (def.cppOnly && projectMode !== "cpp") return null;
-            const Icon = def.icon;
-            const active = isPinnedActive(id);
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => runPinnedTool(id)}
-                title={def.label}
-                className={`h-7 w-7 inline-flex items-center justify-center rounded transition-colors ${
-                  active
-                    ? "bg-fluxon-elevated text-fluxon-text"
-                    : "text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated/60"
-                }`}
-              >
-                <Icon
-                  className={`w-3.5 h-3.5 ${
-                    id === "serial" && serialConnected ? "text-fluxon-success" : ""
-                  }`}
-                />
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => setCustomizeOpen((p) => !p)}
-            title="Customize Top Bar"
-            className={`h-7 w-6 inline-flex items-center justify-center rounded transition-colors ${
-              customizeOpen
-                ? "bg-fluxon-elevated text-fluxon-text"
-                : "text-fluxon-dim hover:text-fluxon-text hover:bg-fluxon-elevated/60"
-            }`}
-          >
-            <SlidersHorizontal className="w-3 h-3" />
-          </button>
-
-          {presetsOpen && (
-            <div className="absolute right-0 top-full mt-1 w-44 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl py-1 z-50">
-              <div className="px-3 py-1 text-[10px] font-mono uppercase text-fluxon-dim">
-                Workspace Presets
-              </div>
-              <button
-                type="button"
-                onClick={() => applyWorkspacePreset("coding")}
-                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-fluxon-elevated"
-              >
-                Coding Focus
-              </button>
-              <button
-                type="button"
-                onClick={() => applyWorkspacePreset("debug")}
-                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-fluxon-elevated"
-              >
-                Debug &amp; Plotter
-              </button>
-              <button
-                type="button"
-                onClick={() => applyWorkspacePreset("wiring")}
-                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-fluxon-elevated"
-              >
-                Wiring &amp; Pinouts
-              </button>
-            </div>
-          )}
-
-          {customizeOpen && (
-            <div className="absolute right-0 top-full mt-1 w-72 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl z-50 overflow-hidden">
-              <div className="px-3 py-2 border-b border-fluxon-border flex items-center justify-between bg-fluxon-bg/40">
-                <span className="text-[11px] font-semibold text-fluxon-text">
-                  Customize Top Bar
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void persistPinned(DEFAULT_PINNED)}
-                  className="inline-flex items-center gap-1 text-[10px] font-mono text-fluxon-muted hover:text-fluxon-text"
-                >
-                  <RotateCcw className="w-2.5 h-2.5" />
-                  <span>Reset</span>
-                </button>
-              </div>
-
-              <div className="max-h-72 overflow-y-auto divide-y divide-fluxon-border/50">
-                {ALL_PINNABLE_TOOLS.map((tool) => {
-                  const Icon = tool.icon;
-                  const checked = pinnedIds.includes(tool.id);
-                  return (
-                    <div
-                      key={tool.id}
-                      className="px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-fluxon-elevated/40"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => togglePinnedItem(tool.id)}
-                        className="flex items-center gap-2 text-xs text-fluxon-text flex-1 text-left"
-                      >
-                        <span
-                          className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${
-                            checked
-                              ? "bg-fluxon-accent border-fluxon-accent text-white"
-                              : "border-fluxon-border bg-fluxon-bg"
-                          }`}
-                        >
-                          {checked && <Check className="w-2.5 h-2.5" />}
-                        </span>
-                        <Icon className="w-3.5 h-3.5 text-fluxon-muted" />
-                        <span>{tool.label}</span>
-                      </button>
-
-                      {checked && (
-                        <div className="flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            onClick={() => movePinnedItem(tool.id, -1)}
-                            className="p-0.5 rounded hover:bg-fluxon-elevated text-fluxon-dim hover:text-fluxon-text"
-                          >
-                            <ArrowUp className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => movePinnedItem(tool.id, 1)}
-                            className="p-0.5 rounded hover:bg-fluxon-elevated text-fluxon-dim hover:text-fluxon-text"
-                          >
-                            <ArrowDown className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
             </div>
           )}
         </div>

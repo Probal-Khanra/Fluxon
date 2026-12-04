@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
   Cpu,
   FolderOpen,
   Plus,
+  RotateCcw,
   Trash2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { formatTauriError, tauriApi } from "@/api/tauri";
 import arduinoUno from "@/data/pinouts/arduino-uno.json";
@@ -221,25 +224,96 @@ export function PinoutViewerPanel() {
   const rows = Math.max(board.leftPins.length, board.rightPins.length);
   const rowHeight = 24;
   const svgHeight = rows * rowHeight + 80;
-  const svgWidth = 640;
-  const boardX = 210;
-  const boardWidth = 220;
+  const svgWidth = 560;
+  const boardX = 180;
+  const boardWidth = 200;
+
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number }>({
+    x: 0,
+    y: 0,
+    panX: 0,
+    panY: 0,
+  });
+  const viewportRef = useRef<HTMLDivElement>(null);
+
+  const clampZoom = (z: number) => Math.max(0.5, Math.min(3, Number(z.toFixed(2))));
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.88;
+    const nextZoom = clampZoom(zoom * factor);
+    if (nextZoom === zoom) return;
+    const rect = viewportRef.current?.getBoundingClientRect();
+    if (rect) {
+      const cx = e.clientX - rect.left - rect.width / 2;
+      const cy = e.clientY - rect.top - rect.height / 2;
+      const ratio = nextZoom / zoom;
+      setPan({
+        x: cx - (cx - pan.x) * ratio,
+        y: cy - (cy - pan.y) * ratio,
+      });
+    }
+    setZoom(nextZoom);
+  };
+
+  const handleResetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
 
   return (
     <div className="h-full w-full bg-fluxon-surface flex flex-col overflow-hidden relative">
-      {/* Header */}
-      <div className="h-9 px-3 border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <Cpu className="w-3.5 h-3.5 text-fluxon-accent shrink-0" />
-          <span className="text-xs font-semibold text-fluxon-text truncate">
-            Pinout Viewer
-          </span>
-          <span className="text-[11px] font-mono text-fluxon-muted hidden sm:inline truncate">
-            {board.mcu} · {board.logicVoltage}
-          </span>
+      {/* Two-Row Compact Header */}
+      <div className="px-3 py-2 border-b border-fluxon-border space-y-1.5 shrink-0">
+        {/* Row 1: Title + MCU badge + Zoom Controls */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Cpu className="w-3.5 h-3.5 text-fluxon-accent shrink-0" />
+            <span className="text-xs font-semibold text-fluxon-text truncate">
+              Pinout Viewer
+            </span>
+            <span className="text-[11px] font-mono text-fluxon-muted truncate">
+              {board.mcu} · {board.logicVoltage}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-0.5 px-1 py-0.5 rounded bg-fluxon-bg border border-fluxon-border select-none shrink-0">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => clampZoom(z - 0.25))}
+              title="Zoom Out"
+              className="p-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+            >
+              <ZoomOut className="w-3 h-3" />
+            </button>
+            <span className="px-1 text-[10px] font-mono text-fluxon-text tabular-nums min-w-[34px] text-center">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => clampZoom(z + 0.25))}
+              title="Zoom In"
+              className="p-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+            >
+              <ZoomIn className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={handleResetView}
+              title="Fit / Reset View"
+              className="px-1 py-0.5 rounded hover:bg-fluxon-elevated text-[10px] font-mono text-fluxon-muted hover:text-fluxon-text border-l border-fluxon-border ml-0.5 pl-1 inline-flex items-center gap-0.5"
+            >
+              <RotateCcw className="w-2.5 h-2.5" />
+              <span>Fit</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Row 2: Full-width Board Selector + Add Board */}
+        <div className="flex items-center gap-1.5">
           <select
             value={board.id}
             onChange={(e) => {
@@ -247,7 +321,7 @@ export function PinoutViewerPanel() {
               setSelectedPin(null);
               setHoveredPin(null);
             }}
-            className="px-2 py-1 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent max-w-[190px]"
+            className="flex-1 min-w-0 truncate px-2 py-1 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent"
           >
             <optgroup label="Built-in Boards">
               {BUILTIN_BOARDS.map((b) => (
@@ -272,7 +346,7 @@ export function PinoutViewerPanel() {
               type="button"
               onClick={handleDeleteCustomBoard}
               title="Delete Custom Board"
-              className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-accent"
+              className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-accent shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -285,10 +359,10 @@ export function PinoutViewerPanel() {
               setSaveError(null);
               setAddModalOpen(true);
             }}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-[11px] font-mono text-fluxon-text"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-[11px] font-mono text-fluxon-text shrink-0 whitespace-nowrap"
           >
             <Plus className="w-3 h-3 text-fluxon-accent" />
-            <span>Add Board</span>
+            <span>Board</span>
           </button>
         </div>
       </div>
@@ -318,12 +392,44 @@ export function PinoutViewerPanel() {
         })}
       </div>
 
-      {/* Interactive SVG Diagram */}
-      <div className="flex-1 overflow-auto p-3 bg-fluxon-bg flex justify-center">
-        <svg
-          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="w-full max-w-xl select-none"
+      {/* Interactive Zoomable & Pannable SVG Diagram */}
+      <div
+        ref={viewportRef}
+        onWheel={handleWheel}
+        onMouseDown={(e) => {
+          if (e.button !== 0) return;
+          setDragging(true);
+          dragStartRef.current = {
+            x: e.clientX,
+            y: e.clientY,
+            panX: pan.x,
+            panY: pan.y,
+          };
+        }}
+        onMouseMove={(e) => {
+          if (!dragging) return;
+          setPan({
+            x: dragStartRef.current.panX + (e.clientX - dragStartRef.current.x),
+            y: dragStartRef.current.panY + (e.clientY - dragStartRef.current.y),
+          });
+        }}
+        onMouseUp={() => setDragging(false)}
+        onMouseLeave={() => setDragging(false)}
+        className={`flex-1 relative overflow-hidden p-3 bg-fluxon-bg flex items-center justify-center ${
+          dragging ? "cursor-grabbing" : "cursor-grab"
+        }`}
+      >
+        <div
+          style={{
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transformOrigin: "center center",
+          }}
+          className="w-full h-full flex items-center justify-center transition-transform duration-75"
         >
+          <svg
+            viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+            className="w-full h-full select-none"
+          >
           <rect
             x={boardX}
             y={24}
@@ -477,16 +583,17 @@ export function PinoutViewerPanel() {
               </g>
             );
           })}
-        </svg>
+          </svg>
+        </div>
       </div>
 
       {/* Pin Inspector Footer */}
-      <div className="px-4 py-2.5 border-t border-fluxon-border bg-fluxon-surface min-h-[54px] flex items-center shrink-0">
-        {activePin ? (
-          <div className="w-full">
+      <div className="px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] min-h-[84px] flex items-center shrink-0 select-text z-10">
+        {activePin !== null ? (
+          <div className="w-full space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-xs font-mono font-semibold text-fluxon-text">
-                Pin {activePin.pin} · {activePin.gpio}
+                Pin {activePin.pin} · {activePin.label} ({activePin.gpio})
               </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-fluxon-bg border border-fluxon-border text-fluxon-muted">
                 {activePin.voltage}
@@ -501,7 +608,7 @@ export function PinoutViewerPanel() {
               ))}
             </div>
             {activePin.warning && (
-              <p className="text-[11px] text-fluxon-warning flex items-center gap-1.5 mt-1">
+              <p className="text-[11px] text-fluxon-warning flex items-center gap-1.5">
                 <AlertTriangle className="w-3 h-3 shrink-0" />
                 <span>{activePin.warning}</span>
               </p>

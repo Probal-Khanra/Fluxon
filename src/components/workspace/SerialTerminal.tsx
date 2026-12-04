@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import {
+  Activity,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  HelpCircle,
+  Pencil,
   Play,
   Plus,
   Radio,
@@ -16,6 +21,12 @@ import {
   X,
   Zap,
 } from "lucide-react";
+
+const TelemetryPlotterPanel = lazy(() =>
+  import("@/components/tools/TelemetryPlotterPanel").then((m) => ({
+    default: m.TelemetryPlotterPanel,
+  }))
+);
 import { formatTauriError, tauriApi } from "@/api/tauri";
 import { useAppStore } from "@/store/useAppStore";
 import { useProjectStore } from "@/store/useProjectStore";
@@ -86,6 +97,12 @@ function highlightKeywords(text: string): string {
 
 export function SerialTerminal() {
   const openWorkspaceTool = useAppStore((s) => s.openWorkspaceTool);
+  const bottomPanelMinimized = useAppStore((s) => s.bottomPanelMinimized);
+  const setBottomPanelMinimized = useAppStore((s) => s.setBottomPanelMinimized);
+  const setBottomPanelOpen = useAppStore((s) => s.setBottomPanelOpen);
+  const postBuildMemory = useAppStore((s) => s.postBuildMemory);
+  const setPostBuildMemory = useAppStore((s) => s.setPostBuildMemory);
+  const triggerClearTerminal = useAppStore((s) => s.triggerClearTerminal);
   const projectPath = useProjectStore((s) => s.projectPath);
   const terminalTab = useProjectStore((s) => s.terminalTab);
   const setTerminalTab = useProjectStore((s) => s.setTerminalTab);
@@ -116,8 +133,17 @@ export function SerialTerminal() {
   const [logFileName, setLogFileName] = useState<string>("");
   const [macrosOpen, setMacrosOpen] = useState(false);
   const [addingMacro, setAddingMacro] = useState(false);
+  const [editingMacroIdx, setEditingMacroIdx] = useState<number | null>(null);
   const [newMacroLabel, setNewMacroLabel] = useState("");
   const [newMacroCmd, setNewMacroCmd] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpenGuide = () => setGuideOpen(true);
+    window.addEventListener("fluxon:open-serial-guide", onOpenGuide);
+    return () =>
+      window.removeEventListener("fluxon:open-serial-guide", onOpenGuide);
+  }, []);
 
   const showTimestampsRef = useRef(showTimestamps);
   showTimestampsRef.current = showTimestamps;
@@ -257,6 +283,17 @@ export function SerialTerminal() {
             term.writeln(`\x1b[36m${ev.line}\x1b[0m`);
           } else {
             term.writeln(ev.line);
+            const ramMatch = ev.line.match(/RAM:\s*\[[^\]]*\]\s*([\d.]+)%/i);
+            const flashMatch = ev.line.match(/Flash:\s*\[[^\]]*\]\s*([\d.]+)%/i);
+            if (ramMatch || flashMatch) {
+              const prev = useAppStore.getState().postBuildMemory;
+              setPostBuildMemory({
+                ramPercent: ramMatch ? parseFloat(ramMatch[1]) : prev?.ramPercent ?? 0,
+                flashPercent: flashMatch
+                  ? parseFloat(flashMatch[1])
+                  : prev?.flashPercent ?? 0,
+              });
+            }
           }
         })
       );
@@ -436,193 +473,106 @@ export function SerialTerminal() {
     setInputText("");
   };
 
-  const handleAddMacro = (e: React.FormEvent) => {
+  const handleSaveMacro = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMacroLabel.trim() || !newMacroCmd.trim() || serialMacros.length >= 5)
-      return;
-    setSerialMacros([
-      ...serialMacros,
-      { label: newMacroLabel.trim(), command: newMacroCmd.trim() },
-    ]);
+    if (!newMacroLabel.trim() || !newMacroCmd.trim()) return;
+    if (editingMacroIdx !== null) {
+      setSerialMacros(
+        serialMacros.map((m, i) =>
+          i === editingMacroIdx
+            ? { label: newMacroLabel.trim(), command: newMacroCmd.trim() }
+            : m
+        )
+      );
+      setEditingMacroIdx(null);
+    } else if (serialMacros.length < 5) {
+      setSerialMacros([
+        ...serialMacros,
+        { label: newMacroLabel.trim(), command: newMacroCmd.trim() },
+      ]);
+    }
     setNewMacroLabel("");
     setNewMacroCmd("");
     setAddingMacro(false);
   };
 
+  const handleEditMacro = (idx: number) => {
+    const target = serialMacros[idx];
+    if (!target) return;
+    setEditingMacroIdx(idx);
+    setNewMacroLabel(target.label);
+    setNewMacroCmd(target.command);
+    setAddingMacro(true);
+  };
+
   const handleClear = () => {
     if (terminalTab === "build") {
       buildTermRef.current?.term.clear();
-    } else {
+    } else if (terminalTab === "serial") {
       serialTermRef.current?.term.clear();
+    } else {
+      triggerClearTerminal();
     }
   };
 
   return (
     <div className="h-full w-full bg-fluxon-bg flex flex-col overflow-hidden">
-      {/* Terminal Sub-Tab Header */}
-      <div className="h-8 px-3 bg-fluxon-surface border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0 select-none">
-        <div className="flex items-center gap-1 h-full">
+      {/* Row 1: Dedicated Single-Line Tab Bar */}
+      <div className="h-8 px-2 bg-fluxon-surface border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0 select-none">
+        <div className="flex items-center gap-1 h-full overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setTerminalTab("build")}
-            className={`h-full px-2.5 inline-flex items-center gap-1.5 text-[11px] font-mono border-b-2 transition-colors ${
+            className={`h-full px-2.5 inline-flex items-center gap-1.5 text-[11px] font-mono border-b-2 whitespace-nowrap shrink-0 transition-colors ${
               terminalTab === "build"
                 ? "border-fluxon-accent text-fluxon-text"
                 : "border-transparent text-fluxon-muted hover:text-fluxon-text"
             }`}
           >
-            <Wrench className="w-3 h-3" />
+            <Wrench className="w-3 h-3 shrink-0" />
             <span>Build Output</span>
           </button>
 
           <button
             type="button"
             onClick={() => setTerminalTab("serial")}
-            className={`h-full px-2.5 inline-flex items-center gap-1.5 text-[11px] font-mono border-b-2 transition-colors ${
+            className={`h-full px-2.5 inline-flex items-center gap-1.5 text-[11px] font-mono border-b-2 whitespace-nowrap shrink-0 transition-colors ${
               terminalTab === "serial"
                 ? "border-fluxon-accent text-fluxon-text"
                 : "border-transparent text-fluxon-muted hover:text-fluxon-text"
             }`}
           >
-            <Terminal className="w-3 h-3" />
+            <Terminal className="w-3 h-3 shrink-0" />
             <span>Serial Monitor</span>
             {serialConnected && (
-              <span className="w-1.5 h-1.5 rounded-full bg-fluxon-success" />
+              <span className="w-1.5 h-1.5 rounded-full bg-fluxon-success shrink-0" />
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTerminalTab("plotter")}
+            className={`h-full px-2.5 inline-flex items-center gap-1.5 text-[11px] font-mono border-b-2 whitespace-nowrap shrink-0 transition-colors ${
+              terminalTab === "plotter"
+                ? "border-fluxon-accent text-fluxon-text"
+                : "border-transparent text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <Activity className="w-3 h-3 shrink-0" />
+            <span>Serial Plotter</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
-          {terminalTab === "serial" && (
-            <>
-              <select
-                value={baudRate}
-                onChange={(e) => setBaudRate(Number(e.target.value))}
-                disabled={serialConnected}
-                title="Serial Baud Rate"
-                className="bg-fluxon-bg border border-fluxon-border rounded px-1.5 py-0.5 text-[11px] font-mono text-fluxon-text focus:outline-none disabled:opacity-50"
-              >
-                {BAUD_RATES.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={handleToggleConnect}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium transition-colors ${
-                  serialConnected
-                    ? "bg-fluxon-accent/15 text-fluxon-accent hover:bg-fluxon-accent/25"
-                    : "hover:bg-fluxon-elevated text-fluxon-text"
-                }`}
-              >
-                {serialConnected ? (
-                  <>
-                    <Square className="w-3 h-3" />
-                    <span>Disconnect</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3 h-3 text-fluxon-success" />
-                    <span>Connect</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowTimestamps((s) => !s)}
-                title="Toggle Timestamps"
-                className={`p-1 rounded transition-colors ${
-                  showTimestamps
-                    ? "bg-fluxon-elevated text-fluxon-accent"
-                    : "text-fluxon-muted hover:text-fluxon-text"
-                }`}
-              >
-                <Clock className="w-3 h-3" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setHexMode((h) => !h)}
-                title="Toggle ASCII / HEX Display"
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors ${
-                  hexMode
-                    ? "bg-fluxon-elevated text-fluxon-accent"
-                    : "text-fluxon-muted hover:text-fluxon-text"
-                }`}
-              >
-                {hexMode ? "HEX" : "ASCII"}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleRecording}
-                disabled={!projectPath}
-                title={recordingLog ? "Stop Recording" : "Record to .log"}
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors ${
-                  recordingLog
-                    ? "bg-fluxon-accent/15 text-fluxon-accent"
-                    : "text-fluxon-muted hover:text-fluxon-text"
-                }`}
-              >
-                <Radio
-                  className={`w-3 h-3 ${recordingLog ? "animate-pulse" : ""}`}
-                />
-                <span>{recordingLog ? "REC" : "Log"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMacrosOpen((m) => !m)}
-                title="Quick-Send Macro Bar"
-                className={`p-1 rounded transition-colors ${
-                  macrosOpen
-                    ? "bg-fluxon-elevated text-fluxon-accent"
-                    : "text-fluxon-muted hover:text-fluxon-text"
-                }`}
-              >
-                <Zap className="w-3 h-3" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleDtr}
-                title="Toggle DTR"
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors ${
-                  dtr
-                    ? "bg-fluxon-elevated text-fluxon-accent"
-                    : "text-fluxon-muted hover:text-fluxon-text"
-                }`}
-              >
-                DTR
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleRts}
-                title="Toggle RTS"
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors ${
-                  rts
-                    ? "bg-fluxon-elevated text-fluxon-accent"
-                    : "text-fluxon-muted hover:text-fluxon-text"
-                }`}
-              >
-                RTS
-              </button>
-
-              <button
-                type="button"
-                onClick={handleHardReset}
-                disabled={!serialConnected}
-                title="Hard Reset Board (RTS pulse)"
-                className="p-1 rounded hover:bg-fluxon-elevated disabled:opacity-40 text-fluxon-muted hover:text-fluxon-text"
-              >
-                <RotateCcw className="w-3 h-3" />
-              </button>
-            </>
+        <div className="flex items-center gap-1 shrink-0">
+          {postBuildMemory && (
+            <div className="hidden sm:flex items-center gap-1.5 mr-1">
+              <span className="px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-border text-[10px] font-mono text-fluxon-muted whitespace-nowrap">
+                RAM {postBuildMemory.ramPercent.toFixed(0)}%
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-border text-[10px] font-mono text-fluxon-muted whitespace-nowrap">
+                Flash {postBuildMemory.flashPercent.toFixed(0)}%
+              </span>
+            </div>
           )}
 
           <button
@@ -633,8 +583,185 @@ export function SerialTerminal() {
           >
             <Trash2 className="w-3 h-3" />
           </button>
+
+          <button
+            type="button"
+            onClick={() => setBottomPanelMinimized(!bottomPanelMinimized)}
+            title={bottomPanelMinimized ? "Expand panel" : "Minimize panel"}
+            className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+          >
+            {bottomPanelMinimized ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setBottomPanelOpen(false)}
+            title="Close bottom panel (Ctrl+`)"
+            className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
+
+      {/* Row 2: Dedicated Serial Monitor Control Strip */}
+      {terminalTab === "serial" && !bottomPanelMinimized && (
+        <div className="px-2 py-1 bg-fluxon-surface/60 border-b border-fluxon-border flex flex-wrap items-center gap-1.5 shrink-0 select-none">
+          <select
+            value={baudRate}
+            onChange={(e) => setBaudRate(Number(e.target.value))}
+            disabled={serialConnected}
+            title="Serial communication speed in bits/sec (must match Serial.begin(...))"
+            className="bg-fluxon-bg border border-fluxon-border rounded px-1.5 py-0.5 text-[11px] font-mono text-fluxon-text focus:outline-none disabled:opacity-50"
+          >
+            {BAUD_RATES.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={handleToggleConnect}
+            title={
+              serialConnected
+                ? "Disconnect active COM port"
+                : "Connect to selected COM port"
+            }
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium whitespace-nowrap transition-colors ${
+              serialConnected
+                ? "bg-fluxon-accent/15 text-fluxon-accent hover:bg-fluxon-accent/25"
+                : "hover:bg-fluxon-elevated text-fluxon-text"
+            }`}
+          >
+            {serialConnected ? (
+              <>
+                <Square className="w-3 h-3" />
+                <span>Disconnect</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3 h-3 text-fluxon-success" />
+                <span>Connect</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTimestamps((s) => !s)}
+            title="Prepend [HH:MM:SS.mmm] arrival timestamps to each incoming line"
+            className={`p-1 rounded transition-colors ${
+              showTimestamps
+                ? "bg-fluxon-elevated text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <Clock className="w-3 h-3" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHexMode((h) => !h)}
+            title="Switch between plain text (ASCII) and raw hexadecimal byte view"
+            className={`px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap transition-colors ${
+              hexMode
+                ? "bg-fluxon-elevated text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            {hexMode ? "HEX" : "ASCII"}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleRecording}
+            disabled={!projectPath}
+            title={
+              recordingLog
+                ? "Stop recording serial traffic to .log"
+                : "Stream all incoming serial traffic live to <project>/.fluxon/logs/serial-<timestamp>.log"
+            }
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap transition-colors ${
+              recordingLog
+                ? "bg-fluxon-accent/15 text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <Radio
+              className={`w-3 h-3 ${recordingLog ? "animate-pulse" : ""}`}
+            />
+            <span>{recordingLog ? "REC" : "Log"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMacrosOpen((m) => !m)}
+            title="Toggle Quick-Send Macro Bar (up to 5 one-click serial commands)"
+            className={`p-1 rounded transition-colors ${
+              macrosOpen
+                ? "bg-fluxon-elevated text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <Zap className="w-3 h-3" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleDtr}
+            title="Manually toggle Data Terminal Ready (DTR) control line"
+            className={`px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap transition-colors ${
+              dtr
+                ? "bg-fluxon-elevated text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            DTR
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleRts}
+            title="Manually toggle Request To Send (RTS) control line"
+            className={`px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap transition-colors ${
+              rts
+                ? "bg-fluxon-elevated text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            RTS
+          </button>
+
+          <button
+            type="button"
+            onClick={handleHardReset}
+            disabled={!serialConnected}
+            title="Toggle DTR/RTS lines to hardware-reset the connected microcontroller"
+            className="p-1 rounded hover:bg-fluxon-elevated disabled:opacity-40 text-fluxon-muted hover:text-fluxon-text"
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setGuideOpen((g) => !g)}
+            title="Serial Monitor & Quick-Send Macros Guide"
+            className={`p-1 rounded transition-colors ${
+              guideOpen
+                ? "bg-fluxon-elevated text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {serialError && terminalTab === "serial" && (
         <div className="px-3 py-1 bg-fluxon-accent/10 border-b border-fluxon-accent/30 text-[11px] font-mono text-fluxon-accent shrink-0">
@@ -642,8 +769,12 @@ export function SerialTerminal() {
         </div>
       )}
 
-      {/* xterm.js Panels */}
-      <div className="flex-1 relative overflow-hidden p-1.5">
+      {/* xterm.js & Plotter Panels */}
+      <div
+        className={`flex-1 relative overflow-hidden p-1.5 select-text ${
+          bottomPanelMinimized ? "hidden" : "block"
+        }`}
+      >
         <div
           ref={buildContainerRef}
           className={`h-full w-full ${
@@ -656,6 +787,64 @@ export function SerialTerminal() {
             terminalTab === "serial" ? "block" : "hidden"
           }`}
         />
+        {terminalTab === "plotter" && (
+          <div className="h-full w-full overflow-hidden">
+            <Suspense
+              fallback={
+                <div className="h-full w-full flex items-center justify-center text-xs font-mono text-fluxon-muted">
+                  Loading Serial Plotter...
+                </div>
+              }
+            >
+              <TelemetryPlotterPanel />
+            </Suspense>
+          </div>
+        )}
+
+        {guideOpen && (
+          <div className="absolute inset-0 z-20 bg-fluxon-surface/95 backdrop-blur-sm p-4 overflow-y-auto select-text">
+            <div className="max-w-2xl mx-auto space-y-3">
+              <div className="flex items-center justify-between border-b border-fluxon-border pb-2">
+                <span className="text-xs font-mono uppercase tracking-wider font-semibold text-fluxon-text">
+                  Serial Monitor &amp; Quick-Send Macros Guide
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setGuideOpen(false)}
+                  className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="p-2.5 rounded bg-fluxon-bg border border-fluxon-border">
+                  <div className="font-mono font-semibold text-fluxon-text">Baud Rate</div>
+                  <p className="text-fluxon-muted mt-0.5">Communication speed in bits/sec; must match <code className="text-fluxon-text">Serial.begin(...)</code>.</p>
+                </div>
+                <div className="p-2.5 rounded bg-fluxon-bg border border-fluxon-border">
+                  <div className="font-mono font-semibold text-fluxon-text">Timestamps &amp; ASCII / HEX</div>
+                  <p className="text-fluxon-muted mt-0.5">Prepend <code className="text-fluxon-text">[HH:MM:SS.mmm]</code> per line or switch between plain text and raw hex bytes.</p>
+                </div>
+                <div className="p-2.5 rounded bg-fluxon-bg border border-fluxon-border">
+                  <div className="font-mono font-semibold text-fluxon-text">Record to .log</div>
+                  <p className="text-fluxon-muted mt-0.5">Streams incoming serial data live to <code className="text-fluxon-text">.fluxon/logs/serial-*.log</code>.</p>
+                </div>
+                <div className="p-2.5 rounded bg-fluxon-bg border border-fluxon-border">
+                  <div className="font-mono font-semibold text-fluxon-text">DTR / RTS &amp; Hard Reset</div>
+                  <p className="text-fluxon-muted mt-0.5">Toggle DTR/RTS lines manually or send a hardware reset pulse to reboot the MCU.</p>
+                </div>
+                <div className="p-2.5 rounded bg-fluxon-bg border border-fluxon-border">
+                  <div className="font-mono font-semibold text-fluxon-text">Line Endings (\n / \r\n)</div>
+                  <p className="text-fluxon-muted mt-0.5">Appends NL, CR, CRLF, or nothing when sending commands from the input bar or macros.</p>
+                </div>
+                <div className="p-2.5 rounded bg-fluxon-bg border border-fluxon-border">
+                  <div className="font-mono font-semibold text-fluxon-text">Quick-Send Macros</div>
+                  <p className="text-fluxon-muted mt-0.5">Save up to 5 one-click commands per project. Click the pencil or right-click a macro to edit.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Collapsible Quick-Send Macro Bar */}
@@ -664,22 +853,35 @@ export function SerialTerminal() {
           {serialMacros.map((macro, idx) => (
             <div
               key={`${macro.label}-${idx}`}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                handleEditMacro(idx);
+              }}
               className="inline-flex items-center rounded bg-fluxon-bg border border-fluxon-border overflow-hidden"
             >
               <button
                 type="button"
                 disabled={!serialConnected}
                 onClick={() => void sendRawCommand(macro.command)}
-                title={macro.command}
+                title={`Send "${macro.command}" (right-click to edit)`}
                 className="px-2 py-0.5 text-[11px] font-mono text-fluxon-text hover:bg-fluxon-elevated disabled:opacity-40"
               >
                 {macro.label}
               </button>
               <button
                 type="button"
+                onClick={() => handleEditMacro(idx)}
+                title="Edit macro"
+                className="px-1 py-0.5 text-fluxon-dim hover:text-fluxon-text"
+              >
+                <Pencil className="w-2.5 h-2.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() =>
                   setSerialMacros(serialMacros.filter((_, i) => i !== idx))
                 }
+                title="Delete macro"
                 className="px-1 py-0.5 text-fluxon-dim hover:text-fluxon-accent"
               >
                 <X className="w-2.5 h-2.5" />
@@ -690,42 +892,50 @@ export function SerialTerminal() {
           {serialMacros.length < 5 && !addingMacro && (
             <button
               type="button"
-              onClick={() => setAddingMacro(true)}
+              onClick={() => {
+                setEditingMacroIdx(null);
+                setNewMacroLabel("");
+                setNewMacroCmd("");
+                setAddingMacro(true);
+              }}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded hover:bg-fluxon-elevated text-[11px] font-mono text-fluxon-muted hover:text-fluxon-text"
             >
               <Plus className="w-3 h-3" />
-              <span>Macro</span>
+              <span>Add Quick-Send Macro</span>
             </button>
           )}
 
           {addingMacro && (
             <form
-              onSubmit={handleAddMacro}
+              onSubmit={handleSaveMacro}
               className="inline-flex items-center gap-1"
             >
               <input
                 type="text"
                 value={newMacroLabel}
                 onChange={(e) => setNewMacroLabel(e.target.value)}
-                placeholder="Label"
-                className="w-20 px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text focus:outline-none"
+                placeholder="Button label (e.g. Info)"
+                className="w-36 px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text focus:outline-none"
               />
               <input
                 type="text"
                 value={newMacroCmd}
                 onChange={(e) => setNewMacroCmd(e.target.value)}
-                placeholder="Command"
-                className="w-28 px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text focus:outline-none"
+                placeholder="Command text (e.g. INFO)"
+                className="w-40 px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text focus:outline-none"
               />
               <button
                 type="submit"
                 className="px-2 py-0.5 rounded bg-fluxon-accent text-white text-[11px] font-mono"
               >
-                Add
+                {editingMacroIdx !== null ? "Save" : "Add"}
               </button>
               <button
                 type="button"
-                onClick={() => setAddingMacro(false)}
+                onClick={() => {
+                  setAddingMacro(false);
+                  setEditingMacroIdx(null);
+                }}
                 className="p-0.5 text-fluxon-muted"
               >
                 <X className="w-3 h-3" />
@@ -736,10 +946,10 @@ export function SerialTerminal() {
       )}
 
       {/* Serial Input Bar */}
-      {terminalTab === "serial" && (
+      {terminalTab === "serial" && !bottomPanelMinimized && (
         <form
           onSubmit={handleSend}
-          className="h-8 px-2.5 bg-fluxon-surface border-t border-fluxon-border flex items-center gap-2 shrink-0"
+          className="h-8 px-2 bg-fluxon-surface border-t border-fluxon-border flex items-center gap-1.5 shrink-0"
         >
           <input
             type="text"
@@ -751,12 +961,12 @@ export function SerialTerminal() {
                 ? "Send serial command..."
                 : "Connect to a COM port to send data"
             }
-            className="flex-1 px-2.5 py-1 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent disabled:opacity-50"
+            className="min-w-0 flex-1 px-2.5 py-1 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent disabled:opacity-50"
           />
           <select
             value={lineEnding}
             onChange={(e) => setLineEnding(e.target.value as LineEnding)}
-            className="px-2 py-1 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-muted focus:outline-none"
+            className="shrink-0 px-2 py-1 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-muted focus:outline-none"
           >
             <option value="nl">NL (\n)</option>
             <option value="cr">CR (\r)</option>
@@ -766,7 +976,7 @@ export function SerialTerminal() {
           <button
             type="submit"
             disabled={!serialConnected}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-accent hover:bg-fluxon-accentHover disabled:opacity-40 text-xs font-medium text-white transition-colors"
+            className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-accent hover:bg-fluxon-accentHover disabled:opacity-40 text-xs font-medium text-white transition-colors"
           >
             <Send className="w-3 h-3" />
             <span>Send</span>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -7,6 +7,7 @@ import {
   FilePlus,
   Folder,
   FolderOpen,
+  FolderPlus,
   Loader2,
   RefreshCw,
   Trash2,
@@ -19,23 +20,43 @@ interface TreeItemProps {
   node: FileNode;
   depth: number;
   activeTabPath: string | null;
+  selectedFolderPath: string | null;
+  renamingPath: string | null;
+  renameValue: string;
+  onRenameChange: (val: string) => void;
+  onRenameSubmit: (node: FileNode) => void;
+  onRenameCancel: () => void;
   onSelectFile: (node: FileNode) => void;
+  onSelectFolder: (node: FileNode) => void;
   onDeleteNode: (node: FileNode) => void;
+  onContextMenu: (e: React.MouseEvent, node: FileNode) => void;
 }
 
 function TreeItem({
   node,
   depth,
   activeTabPath,
+  selectedFolderPath,
+  renamingPath,
+  renameValue,
+  onRenameChange,
+  onRenameSubmit,
+  onRenameCancel,
   onSelectFile,
+  onSelectFolder,
   onDeleteNode,
+  onContextMenu,
 }: TreeItemProps) {
   const [expanded, setExpanded] = useState(depth < 1);
-  const isSelected = !node.isDir && node.path === activeTabPath;
+  const isFileSelected = !node.isDir && node.path === activeTabPath;
+  const isFolderSelected = node.isDir && node.path === selectedFolderPath;
+  const isRenaming = renamingPath === node.path;
 
-  const handleClick = () => {
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (node.isDir) {
       setExpanded((prev) => !prev);
+      onSelectFolder(node);
     } else {
       onSelectFile(node);
     }
@@ -44,15 +65,18 @@ function TreeItem({
   return (
     <div>
       <div
-        className={`group flex items-center justify-between pr-2 py-1 cursor-pointer text-xs select-none transition-colors ${
-          isSelected
-            ? "bg-fluxon-accent/15 text-fluxon-text"
-            : "text-fluxon-muted hover:bg-fluxon-elevated/70 hover:text-fluxon-text"
+        className={`group flex items-center justify-between pr-2 py-1 cursor-pointer text-xs select-none transition-colors border-l-2 ${
+          isFileSelected
+            ? "bg-fluxon-accent/15 border-fluxon-accent text-fluxon-text"
+            : isFolderSelected
+            ? "bg-fluxon-accent/10 border-fluxon-accent/70 text-fluxon-text"
+            : "border-transparent text-fluxon-muted hover:bg-fluxon-elevated/70 hover:text-fluxon-text"
         }`}
         style={{ paddingLeft: `${depth * 12 + 8}px` }}
         onClick={handleClick}
+        onContextMenu={(e) => onContextMenu(e, node)}
       >
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
           {node.isDir ? (
             <>
               {expanded ? (
@@ -71,25 +95,50 @@ function TreeItem({
               <span className="w-3.5 shrink-0" />
               <FileCode2
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  isSelected ? "text-fluxon-accent" : "text-fluxon-dim"
+                  isFileSelected ? "text-fluxon-accent" : "text-fluxon-dim"
                 }`}
               />
             </>
           )}
-          <span className="truncate font-mono text-[12px]">{node.name}</span>
+          {isRenaming ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onRenameSubmit(node);
+              }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex-1 min-w-0"
+            >
+              <input
+                type="text"
+                autoFocus
+                value={renameValue}
+                onChange={(e) => onRenameChange(e.target.value)}
+                onBlur={onRenameCancel}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") onRenameCancel();
+                }}
+                className="w-full px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-accent text-[12px] font-mono text-fluxon-text focus:outline-none"
+              />
+            </form>
+          ) : (
+            <span className="truncate font-mono text-[12px]">{node.name}</span>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDeleteNode(node);
-          }}
-          title={`Delete ${node.name}`}
-          className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-fluxon-border text-fluxon-dim hover:text-fluxon-accent transition-opacity"
-        >
-          <Trash2 className="w-3 h-3" />
-        </button>
+        {!isRenaming && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeleteNode(node);
+            }}
+            title={`Delete ${node.name}`}
+            className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-fluxon-border text-fluxon-dim hover:text-fluxon-accent transition-opacity"
+          >
+            <Trash2 className="w-3 h-3" />
+          </button>
+        )}
       </div>
 
       {node.isDir && expanded && node.children && (
@@ -100,8 +149,16 @@ function TreeItem({
               node={child}
               depth={depth + 1}
               activeTabPath={activeTabPath}
+              selectedFolderPath={selectedFolderPath}
+              renamingPath={renamingPath}
+              renameValue={renameValue}
+              onRenameChange={onRenameChange}
+              onRenameSubmit={onRenameSubmit}
+              onRenameCancel={onRenameCancel}
               onSelectFile={onSelectFile}
+              onSelectFolder={onSelectFolder}
               onDeleteNode={onDeleteNode}
+              onContextMenu={onContextMenu}
             />
           ))}
         </div>
@@ -120,9 +177,46 @@ export function FileTree() {
   const closeTab = useProjectStore((s) => s.closeTab);
   const refreshFileTree = useProjectStore((s) => s.refreshFileTree);
 
-  const [creatingFile, setCreatingFile] = useState(false);
-  const [newFileName, setNewFileName] = useState("");
+  const [creatingMode, setCreatingMode] = useState<"file" | "folder" | null>(
+    null
+  );
+  const [newItemName, setNewItemName] = useState("");
+  const [selectedFolderPath, setSelectedFolderPath] = useState<string | null>(
+    null
+  );
+  const [renamingPath, setRenamingPath] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    node: FileNode;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const closeMenu = () => setContextMenu(null);
+    const onNewFileEvent = () => {
+      setCreatingMode("file");
+      setNewItemName("");
+      setError(null);
+    };
+    window.addEventListener("click", closeMenu);
+    window.addEventListener("fluxon:new-file", onNewFileEvent);
+    return () => {
+      window.removeEventListener("click", closeMenu);
+      window.removeEventListener("fluxon:new-file", onNewFileEvent);
+    };
+  }, []);
+
+  const targetDir = selectedFolderPath || projectPath;
+  const targetDirLabel = (() => {
+    if (!projectPath || !selectedFolderPath) return "root";
+    const rel = selectedFolderPath
+      .slice(projectPath.length)
+      .replace(/^[/\\]+/, "")
+      .replace(/\\/g, "/");
+    return rel ? `${rel}/` : "root";
+  })();
 
   const [onBoardOpen, setOnBoardOpen] = useState(true);
   const [onBoardFiles, setOnBoardFiles] = useState<MpyFileEntry[]>([]);
@@ -146,22 +240,47 @@ export function FileTree() {
     }
   };
 
-  const handleCreateFile = async (e: React.FormEvent) => {
+  const handleCreateItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!projectPath || !newFileName.trim()) return;
+    if (!targetDir || !newItemName.trim() || !creatingMode) return;
     setError(null);
 
-    const sep = projectPath.includes("\\") ? "\\" : "/";
-    const cleanRel = newFileName.trim().replace(/^[/\\]+/, "");
-    const targetPath = `${projectPath}${sep}${cleanRel}`;
+    const sep = targetDir.includes("\\") ? "\\" : "/";
+    const cleanRel = newItemName.trim().replace(/^[/\\]+/, "");
+    const targetPath = `${targetDir}${sep}${cleanRel}`;
 
     try {
-      await tauriApi.project.createFile(targetPath);
-      setNewFileName("");
-      setCreatingFile(false);
+      if (creatingMode === "folder") {
+        await tauriApi.project.createFolder(targetPath);
+        setSelectedFolderPath(targetPath);
+      } else {
+        await tauriApi.project.createFile(targetPath);
+        const baseName = cleanRel.split(/[/\\]/).pop() || cleanRel;
+        await openFile(targetPath, baseName);
+      }
+      setNewItemName("");
+      setCreatingMode(null);
       await refreshFileTree();
-      const baseName = cleanRel.split(/[/\\]/).pop() || cleanRel;
-      await openFile(targetPath, baseName);
+    } catch (err) {
+      setError(formatTauriError(err));
+    }
+  };
+
+  const handleRenameSubmit = async (node: FileNode) => {
+    const nextName = renameValue.trim();
+    setRenamingPath(null);
+    if (!nextName || nextName === node.name) return;
+    const sep = node.path.includes("\\") ? "\\" : "/";
+    const lastSep = Math.max(node.path.lastIndexOf("\\"), node.path.lastIndexOf("/"));
+    const parent = lastSep > 0 ? node.path.slice(0, lastSep) : "";
+    const newPath = parent ? `${parent}${sep}${nextName}` : nextName;
+    try {
+      await tauriApi.project.renameFile(node.path, newPath);
+      closeTab(node.path);
+      if (selectedFolderPath === node.path) {
+        setSelectedFolderPath(newPath);
+      }
+      await refreshFileTree();
     } catch (err) {
       setError(formatTauriError(err));
     }
@@ -172,14 +291,22 @@ export function FileTree() {
     try {
       await tauriApi.project.deleteFile(node.path);
       closeTab(node.path);
+      if (selectedFolderPath === node.path) {
+        setSelectedFolderPath(null);
+      }
       await refreshFileTree();
     } catch (err) {
       setError(formatTauriError(err));
     }
   };
 
+  const getParentDir = (fullPath: string): string => {
+    const lastSep = Math.max(fullPath.lastIndexOf("\\"), fullPath.lastIndexOf("/"));
+    return lastSep > 0 ? fullPath.slice(0, lastSep) : projectPath || "";
+  };
+
   return (
-    <div className="h-full w-full bg-fluxon-surface flex flex-col overflow-hidden">
+    <div className="h-full w-full bg-fluxon-surface flex flex-col overflow-hidden relative">
       <div className="h-8 px-3 border-b border-fluxon-border flex items-center justify-between shrink-0">
         <span className="text-[11px] font-mono uppercase tracking-wider text-fluxon-muted font-semibold">
           Explorer
@@ -188,13 +315,26 @@ export function FileTree() {
           <button
             type="button"
             onClick={() => {
-              setCreatingFile((prev) => !prev);
+              setCreatingMode((prev) => (prev === "file" ? null : "file"));
+              setNewItemName("");
               setError(null);
             }}
-            title="New File (e.g. src/helper.h)"
+            title={`New File in ${targetDirLabel}`}
             className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
           >
             <FilePlus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCreatingMode((prev) => (prev === "folder" ? null : "folder"));
+              setNewItemName("");
+              setError(null);
+            }}
+            title={`New Folder in ${targetDirLabel}`}
+            className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+          >
+            <FolderPlus className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
@@ -207,19 +347,25 @@ export function FileTree() {
         </div>
       </div>
 
-      {creatingFile && (
+      {creatingMode && (
         <form
-          onSubmit={handleCreateFile}
-          className="p-2 border-b border-fluxon-border bg-fluxon-bg/60"
+          onSubmit={handleCreateItem}
+          className="p-2 border-b border-fluxon-border bg-fluxon-bg/60 space-y-1"
         >
+          <div className="text-[10px] font-mono text-fluxon-dim truncate">
+            {creatingMode === "folder" ? "New folder in" : "New file in"}{" "}
+            <span className="text-fluxon-muted">{targetDirLabel}</span>
+          </div>
           <input
             type="text"
             autoFocus
-            value={newFileName}
-            onChange={(e) => setNewFileName(e.target.value)}
-            placeholder="src/new_file.h"
+            value={newItemName}
+            onChange={(e) => setNewItemName(e.target.value)}
+            placeholder={
+              creatingMode === "folder" ? "folder_name" : "new_file.h"
+            }
             onKeyDown={(e) => {
-              if (e.key === "Escape") setCreatingFile(false);
+              if (e.key === "Escape") setCreatingMode(null);
             }}
             className="w-full px-2 py-1 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent"
           />
@@ -232,7 +378,10 @@ export function FileTree() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto py-1">
+      <div
+        className="flex-1 overflow-y-auto py-1"
+        onClick={() => setSelectedFolderPath(null)}
+      >
         {fileTree.length === 0 ? (
           <div className="p-4 text-xs text-fluxon-dim font-mono text-center">
             No files found
@@ -244,12 +393,100 @@ export function FileTree() {
               node={node}
               depth={0}
               activeTabPath={activeTabPath}
+              selectedFolderPath={selectedFolderPath}
+              renamingPath={renamingPath}
+              renameValue={renameValue}
+              onRenameChange={setRenameValue}
+              onRenameSubmit={(n) => void handleRenameSubmit(n)}
+              onRenameCancel={() => setRenamingPath(null)}
               onSelectFile={(n) => void openFile(n.path, n.name)}
+              onSelectFolder={(n) => setSelectedFolderPath(n.path)}
               onDeleteNode={(n) => void handleDeleteNode(n)}
+              onContextMenu={(e, n) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setContextMenu({ x: e.clientX, y: e.clientY, node: n });
+              }}
             />
           ))
         )}
       </div>
+
+      {contextMenu && (
+        <div
+          style={{
+            left: Math.min(contextMenu.x, window.innerWidth - 180),
+            top: Math.min(contextMenu.y, window.innerHeight - 190),
+          }}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed z-50 w-44 py-1 rounded-md bg-fluxon-surface border border-fluxon-border shadow-2xl text-xs"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              const folder = contextMenu.node.isDir
+                ? contextMenu.node.path
+                : getParentDir(contextMenu.node.path);
+              setSelectedFolderPath(folder);
+              setCreatingMode("file");
+              setNewItemName("");
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-3 py-1.5 text-fluxon-text hover:bg-fluxon-elevated"
+          >
+            New File
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const folder = contextMenu.node.isDir
+                ? contextMenu.node.path
+                : getParentDir(contextMenu.node.path);
+              setSelectedFolderPath(folder);
+              setCreatingMode("folder");
+              setNewItemName("");
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-3 py-1.5 text-fluxon-text hover:bg-fluxon-elevated"
+          >
+            New Folder
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRenamingPath(contextMenu.node.path);
+              setRenameValue(contextMenu.node.name);
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-3 py-1.5 text-fluxon-text hover:bg-fluxon-elevated"
+          >
+            Rename
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const node = contextMenu.node;
+              setContextMenu(null);
+              void handleDeleteNode(node);
+            }}
+            className="w-full text-left px-3 py-1.5 text-fluxon-accent hover:bg-fluxon-elevated"
+          >
+            Delete
+          </button>
+          <div className="my-1 border-t border-fluxon-border" />
+          <button
+            type="button"
+            onClick={() => {
+              const target = contextMenu.node.path;
+              setContextMenu(null);
+              void tauriApi.project.revealInExplorer(target);
+            }}
+            className="w-full text-left px-3 py-1.5 text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated"
+          >
+            Reveal in Explorer
+          </button>
+        </div>
+      )}
 
       {/* MicroPython On-Board Files */}
       {projectMode === "micropython" && (

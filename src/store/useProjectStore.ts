@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { tauriApi } from "@/api/tauri";
 import { lspClient } from "@/services/lspClient";
+import { useAppStore } from "@/store/useAppStore";
 import type {
   BuildState,
   EditorTab,
@@ -58,7 +59,7 @@ interface ProjectStoreState {
   serialMacros: SerialMacro[];
   serialConnected: boolean;
   buildState: BuildState;
-  terminalTab: "build" | "serial";
+  terminalTab: "build" | "serial" | "plotter";
   jumpRequest: { path: string; line: number; column?: number; nonce: number } | null;
   insertSnippetRequest: { code: string; nonce: number } | null;
 
@@ -70,7 +71,7 @@ interface ProjectStoreState {
   setSerialMacros: (macros: SerialMacro[]) => void;
   setSerialConnected: (connected: boolean) => void;
   setBuildState: (state: BuildState) => void;
-  setTerminalTab: (tab: "build" | "serial") => void;
+  setTerminalTab: (tab: "build" | "serial" | "plotter") => void;
   jumpToLocation: (path: string, line: number, column?: number) => Promise<void>;
   insertCodeAtCursor: (code: string) => void;
 
@@ -164,7 +165,11 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
 
   setSerialConnected: (serialConnected) => set({ serialConnected }),
   setBuildState: (buildState) => set({ buildState }),
-  setTerminalTab: (terminalTab) => set({ terminalTab }),
+  setTerminalTab: (terminalTab) => {
+    useAppStore.getState().setBottomPanelOpen(true);
+    useAppStore.getState().setBottomPanelMinimized(false);
+    set({ terminalTab });
+  },
 
   jumpToLocation: async (path, line, column = 1) => {
     const name = path.split(/[/\\]/).pop() || path;
@@ -177,6 +182,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   loadProject: async (project) => {
+    useAppStore.getState().setPostBuildMemory(null);
     set({
       projectPath: project.path,
       projectName: project.name,

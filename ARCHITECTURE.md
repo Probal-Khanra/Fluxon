@@ -38,17 +38,18 @@ Zero-bloat, hardware-first desktop IDE for embedded systems (C++ via PlatformIO 
   - `list_serial_ports()` → `SerialPortInfo[]`
   - `get_diagnostic_report()` → `string` (Markdown report with OS, engine, ports, last 40 log lines)
 - **Settings, Themes & Fonts (`settings_cmd.rs`)**
-  - `get_settings()` / `save_settings(settings)` → `<app_data_dir>/settings.json` (`theme`, `uiFontFamily`, `fontFamily`, `fontSize`, `layoutMode`, `mockHardware`, `liteMode`, `toolbarPinned`, `customAccent`, `surfacePreset`, `borderStrength`, `uiDensity`, `cornerRadius`, `editorTheme`, `editorLineHeight`, `editorLigatures`, `autoCheckUpdates`, `skippedUpdateVersion`)
+  - `get_settings()` / `save_settings(settings)` → `<app_data_dir>/settings.json` (`theme`, `uiFontFamily`, `fontFamily`, `fontSize`, `layoutMode`, `mockHardware`, `liteMode`, `toolbarPinned`, `customAccent`, `surfacePreset`, `borderStrength`, `uiDensity`, `cornerRadius`, `editorTheme`, `editorLineHeight`, `editorLigatures`, `autoCheckUpdates`, `skippedUpdateVersion`, `hasSeenWelcomeCard`)
   - `set_mock_hardware(enabled)` → `bool`
   - `list_saved_themes()` / `save_custom_theme(theme)` (`<app_data_dir>/themes/*.json`)
   - `get_cached_font_css(fontName)` / `download_and_cache_font(fontName)` (`<app_data_dir>/fonts/*.css`)
+  - `set_window_caption_color(hex)` → Windows 11 DWM caption bar color (`DWMWA_CAPTION_COLOR`) & dark mode sync
 - **Projects & Files (`project_cmd.rs`)**
-  - `get_recent_projects()` → `ProjectSummary[]` (`<app_data_dir>/recent.json`)
+  - `get_recent_projects()` / `toggle_pin_recent_project(path)` / `remove_recent_project(path)` → `ProjectSummary[]` (`<app_data_dir>/recent.json`, supports `pinned`)
   - `create_project(request)` → `ProjectSummary`
   - `open_project(path)` → `ProjectSummary`
   - `import_ino_sketch(inoPath, targetDir, board)` → `ProjectSummary`
   - `read_project_tree(projectPath)` → `FileNode[]` (ignores `.pio`, `.git`, `node_modules`, `__pycache__`)
-  - `read_file(path)`, `write_file(path, content)`, `create_file(path)`, `delete_file(path)`
+  - `read_file(path)`, `write_file(path, content)`, `create_file(path)`, `create_folder(path)`, `rename_file(oldPath, newPath)`, `delete_file(path)`, `reveal_in_explorer(path)`
   - `load_workspace_config(projectPath)` / `save_workspace_config(projectPath, config)` → `<project>/.fluxon/workspace.json` (`selectedPort`, `selectedPortVid`, `selectedPortPid`, `baudRate`, `boardEnv`, `serialMacros`)
   - `export_clean_project_zip(projectPath, destZipPath)` → `string`
 - **Firmware Snapshots (`snapshot_cmd.rs`)**
@@ -63,7 +64,7 @@ Zero-bloat, hardware-first desktop IDE for embedded systems (C++ via PlatformIO 
   - `set_dtr_rts(dtr, rts)`, `hard_reset_board()`, `append_serial_log(projectPath, fileName, content)`
 - **PlatformIO Config & Libraries (`config_cmd.rs`, `lib_cmd.rs`)**
   - `read_pio_config(projectPath)`, `write_pio_config(projectPath, config)`, `clean_build_cache(projectPath)`, `list_pio_envs(projectPath)`
-  - `search_libraries(query)`, `install_library(projectPath, libSpec)`, `uninstall_library(projectPath, libName)`, `list_installed_libraries(projectPath)`
+  - `search_libraries(query)`, `install_library(projectPath, libSpec)`, `uninstall_library(projectPath, libName)`, `list_installed_libraries(projectPath)`, `list_installed_libraries_grouped(projectPath)`
 - **MicroPython (`mpy_cmd.rs` / `engine/mpremote.rs`)**
   - `mpy_list_files(port)`, `mpy_upload_file(port, localPath, remotePath)`, `mpy_run_file(port, localPath)`
 - **Connection Doctor & Pinouts (`doctor_cmd.rs` / `os/drivers_win.rs`, `pinout_cmd.rs`)**

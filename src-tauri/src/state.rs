@@ -133,6 +133,8 @@ pub struct AppSettings {
     pub auto_check_updates: bool,
     #[serde(default)]
     pub skipped_update_version: Option<String>,
+    #[serde(default)]
+    pub has_seen_welcome_card: bool,
 }
 
 impl Default for AppSettings {
@@ -156,6 +158,7 @@ impl Default for AppSettings {
             editor_ligatures: true,
             auto_check_updates: true,
             skipped_update_version: None,
+            has_seen_welcome_card: false,
         }
     }
 }

@@ -25,6 +25,14 @@ Traditional embedded toolchains force you to choose between bloated Electron/VS 
 - **Hardware & Firmware Suite:** Live multi-channel Serial Telemetry Plotter, One-Click ESP32 Crash Decoder, ELF Flash/RAM Memory Map Analyzer, Hardware Calculators, Offline Hardware Snippet Vault, Clean Project ZIP Export, and Local Firmware Snapshots.
 - **Customizable & Self-Updating:** Live Theme Studio, customizable single-row top toolbar, Command Palette (`Ctrl+K`), and non-intrusive signed in-app updates.
 
+### Serial Monitor & Quick-Send Macros
+
+- **Baud Rate & Line Endings:** Match your firmware's `Serial.begin(...)` speed and choose `NL (\n)`, `CR (\r)`, `CRLF (\r\n)`, or `No Line Ending` for outgoing commands.
+- **Timestamps & ASCII / HEX:** Toggle `[HH:MM:SS.mmm]` per-line timestamps or switch between ASCII text and raw hexadecimal byte output.
+- **Session Recording (`.log`):** Click **Log** to stream incoming serial traffic directly to `<project>/.fluxon/logs/serial-<timestamp>.log`.
+- **DTR / RTS & Hard Reset:** Manually toggle DTR/RTS lines or trigger a hardware reset pulse.
+- **Quick-Send Macros:** Save up to 5 one-click command buttons per project in `.fluxon/workspace.json` (click the pencil icon or right-click any macro to edit).
+
 ---
 
 ## Download & Quick Start

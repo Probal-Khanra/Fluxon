@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   Check,
+  ChevronDown,
+  ChevronRight,
   Download,
   GitBranch,
   Loader2,
@@ -10,7 +12,7 @@ import {
 } from "lucide-react";
 import { formatTauriError, tauriApi } from "@/api/tauri";
 import { useProjectStore } from "@/store/useProjectStore";
-import type { LibrarySearchResult } from "@/types";
+import type { InstalledLibraryGroup, LibrarySearchResult } from "@/types";
 
 export function LibraryManagerPanel() {
   const projectPath = useProjectStore((s) => s.projectPath);
@@ -20,17 +22,23 @@ export function LibraryManagerPanel() {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<LibrarySearchResult[]>([]);
-  const [installed, setInstalled] = useState<string[]>([]);
+  const [installedGroups, setInstalledGroups] = useState<InstalledLibraryGroup[]>([]);
+  const [expandedDeps, setExpandedDeps] = useState<Record<string, boolean>>({});
   const [githubUrl, setGithubUrl] = useState("");
-  const [busySpec, setBusySpec] = useState<string | null>(null);
+  const [installingPackages, setInstallingPackages] = useState<
+    Record<string, boolean>
+  >({});
+  const [removingPackages, setRemovingPackages] = useState<
+    Record<string, boolean>
+  >({});
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadInstalled = async () => {
     if (!projectPath) return;
     try {
-      const list = await tauriApi.libraries.listInstalled(projectPath);
-      setInstalled(list);
+      const list = await tauriApi.libraries.listInstalledGrouped(projectPath);
+      setInstalledGroups(list);
     } catch (err) {
       setError(formatTauriError(err));
     }
@@ -61,10 +69,9 @@ export function LibraryManagerPanel() {
   };
 
   const handleInstall = async (libSpec: string) => {
-    if (!projectPath) return;
-    setBusySpec(libSpec);
+    if (!projectPath || installingPackages[libSpec]) return;
+    setInstallingPackages((prev) => ({ ...prev, [libSpec]: true }));
     setError(null);
-    setStatusMsg(null);
     try {
       await tauriApi.libraries.install(projectPath, libSpec);
       setStatusMsg(`Installed ${libSpec}`);
@@ -72,22 +79,26 @@ export function LibraryManagerPanel() {
     } catch (err) {
       setError(formatTauriError(err));
     } finally {
-      setBusySpec(null);
+      setInstallingPackages((prev) => {
+        const next = { ...prev };
+        delete next[libSpec];
+        return next;
+      });
     }
   };
 
   const handleInstallGithub = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!githubUrl.trim()) return;
-    await handleInstall(githubUrl.trim());
+    const url = githubUrl.trim();
+    if (!url) return;
     setGithubUrl("");
+    await handleInstall(url);
   };
 
   const handleUninstall = async (libName: string) => {
-    if (!projectPath) return;
-    setBusySpec(libName);
+    if (!projectPath || removingPackages[libName]) return;
+    setRemovingPackages((prev) => ({ ...prev, [libName]: true }));
     setError(null);
-    setStatusMsg(null);
     try {
       await tauriApi.libraries.uninstall(projectPath, libName);
       setStatusMsg(`Removed ${libName}`);
@@ -95,14 +106,22 @@ export function LibraryManagerPanel() {
     } catch (err) {
       setError(formatTauriError(err));
     } finally {
-      setBusySpec(null);
+      setRemovingPackages((prev) => {
+        const next = { ...prev };
+        delete next[libName];
+        return next;
+      });
     }
+  };
+
+  const toggleGroupExpand = (key: string) => {
+    setExpandedDeps((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   return (
     <div className="h-full w-full bg-fluxon-surface flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="h-9 px-4 border-b border-fluxon-border flex items-center justify-between shrink-0">
+      <div className="h-9 px-3 border-b border-fluxon-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <Package className="w-3.5 h-3.5 text-fluxon-accent" />
           <span className="text-xs font-semibold text-fluxon-text">
@@ -113,7 +132,7 @@ export function LibraryManagerPanel() {
           <button
             type="button"
             onClick={() => setTab("search")}
-            className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors ${
+            className={`px-2 py-1 rounded text-[11px] font-mono transition-colors ${
               tab === "search"
                 ? "bg-fluxon-elevated text-fluxon-text"
                 : "text-fluxon-muted hover:text-fluxon-text"
@@ -124,19 +143,19 @@ export function LibraryManagerPanel() {
           <button
             type="button"
             onClick={() => setTab("installed")}
-            className={`px-2.5 py-1 rounded text-[11px] font-mono transition-colors ${
+            className={`px-2 py-1 rounded text-[11px] font-mono transition-colors ${
               tab === "installed"
                 ? "bg-fluxon-elevated text-fluxon-text"
                 : "text-fluxon-muted hover:text-fluxon-text"
             }`}
           >
-            Installed ({installed.length})
+            Installed ({installedGroups.length})
           </button>
         </div>
       </div>
 
       {/* Body */}
-      <div className="p-4 overflow-y-auto space-y-3 flex-1">
+      <div className="p-3 overflow-y-auto space-y-3 flex-1 select-text">
         {projectMode !== "cpp" ? (
           <div className="p-4 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-muted">
             PlatformIO Library Manager is only available for C++ projects.
@@ -178,7 +197,7 @@ export function LibraryManagerPanel() {
               />
               <button
                 type="submit"
-                disabled={busySpec !== null || !githubUrl.trim()}
+                disabled={!githubUrl.trim() || Boolean(installingPackages[githubUrl.trim()])}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border disabled:opacity-40 border border-fluxon-border text-[11px] font-medium text-fluxon-text shrink-0"
               >
                 <Download className="w-3 h-3" />
@@ -198,10 +217,12 @@ export function LibraryManagerPanel() {
                   const spec = lib.owner
                     ? `${lib.owner}/${lib.name}`
                     : lib.name;
-                  const isInstalled = installed.some((i) =>
-                    i.toLowerCase().includes(lib.name.toLowerCase())
+                  const isInstalled = installedGroups.some(
+                    (g) =>
+                      g.name.toLowerCase() === lib.name.toLowerCase() ||
+                      g.spec.toLowerCase().includes(lib.name.toLowerCase())
                   );
-                  const isBusy = busySpec === spec;
+                  const isBusy = Boolean(installingPackages[spec]);
 
                   return (
                     <div
@@ -229,8 +250,8 @@ export function LibraryManagerPanel() {
 
                       <button
                         type="button"
-                        onClick={() => handleInstall(spec)}
-                        disabled={busySpec !== null}
+                        onClick={() => void handleInstall(spec)}
+                        disabled={isBusy}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium shrink-0 transition-colors ${
                           isInstalled
                             ? "bg-fluxon-surface border border-fluxon-border text-fluxon-success"
@@ -260,34 +281,87 @@ export function LibraryManagerPanel() {
           </>
         ) : (
           <div className="divide-y divide-fluxon-border border border-fluxon-border rounded bg-fluxon-bg">
-            {installed.length === 0 ? (
+            {installedGroups.length === 0 ? (
               <div className="p-6 text-center text-xs font-mono text-fluxon-dim">
                 No libraries listed in platformio.ini lib_deps yet.
               </div>
             ) : (
-              installed.map((lib) => (
-                <div
-                  key={lib}
-                  className="px-3.5 py-2.5 flex items-center justify-between gap-3"
-                >
-                  <span className="text-xs font-mono text-fluxon-text truncate">
-                    {lib}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleUninstall(lib)}
-                    disabled={busySpec !== null}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-[11px] text-fluxon-muted hover:text-fluxon-accent"
-                  >
-                    {busySpec === lib ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-3 h-3" />
+              installedGroups.map((group) => {
+                const hasDeps = group.dependencies.length > 0;
+                const isExpanded = Boolean(expandedDeps[group.spec]);
+                const isRemoving = Boolean(removingPackages[group.spec]);
+
+                return (
+                  <div key={group.spec}>
+                    <div
+                      onDoubleClick={() => {
+                        if (hasDeps) toggleGroupExpand(group.spec);
+                      }}
+                      className="px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-fluxon-elevated/40"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        {hasDeps ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleGroupExpand(group.spec)}
+                            className="p-0.5 rounded hover:bg-fluxon-elevated text-fluxon-dim hover:text-fluxon-text shrink-0"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        ) : (
+                          <span className="w-4 shrink-0" />
+                        )}
+
+                        <span className="text-xs font-mono text-fluxon-text truncate">
+                          {group.spec}
+                        </span>
+
+                        {hasDeps && (
+                          <button
+                            type="button"
+                            onClick={() => toggleGroupExpand(group.spec)}
+                            className="px-1.5 py-0.5 rounded bg-fluxon-surface border border-fluxon-border text-[10px] font-mono text-fluxon-muted hover:text-fluxon-text shrink-0"
+                          >
+                            +{group.dependencies.length} dependencies
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleUninstall(group.spec)}
+                        disabled={isRemoving}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-[11px] text-fluxon-muted hover:text-fluxon-accent shrink-0"
+                      >
+                        {isRemoving ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3 h-3" />
+                        )}
+                        <span>Remove</span>
+                      </button>
+                    </div>
+
+                    {hasDeps && isExpanded && (
+                      <div className="pl-9 pr-3 pb-2 space-y-1 bg-fluxon-surface/40 border-t border-fluxon-border/50">
+                        {group.dependencies.map((dep) => (
+                          <div
+                            key={dep}
+                            className="py-1 text-[11px] font-mono text-fluxon-muted flex items-center gap-2"
+                          >
+                            <span className="w-1.5 h-1.5 rounded-full bg-fluxon-dim shrink-0" />
+                            <span className="truncate">{dep}</span>
+                          </div>
+                        ))}
+                      </div>
                     )}
-                    <span>Remove</span>
-                  </button>
-                </div>
-              ))
+                  </div>
+                );
+              })
             )}
           </div>
         )}

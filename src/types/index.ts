@@ -42,6 +42,7 @@ export interface ProjectSummary {
   board: string;
   framework?: string | null;
   lastOpened: number;
+  pinned?: boolean;
 }
 
 export interface FileNode {
@@ -134,6 +135,7 @@ export interface AppSettings {
   editorLigatures: boolean;
   autoCheckUpdates: boolean;
   skippedUpdateVersion: string | null;
+  hasSeenWelcomeCard: boolean;
 }
 
 export interface ThemeDefinition {
@@ -201,6 +203,13 @@ export interface LibrarySearchResult {
   version: string;
   description: string;
   frameworks: string[];
+}
+
+export interface InstalledLibraryGroup {
+  name: string;
+  spec: string;
+  isPrimary: boolean;
+  dependencies: string[];
 }
 
 export interface MpyFileEntry {

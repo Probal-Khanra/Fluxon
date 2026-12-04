@@ -81,6 +81,35 @@ interface AppState {
   setAvailableUpdate: (update: { version: string; notes: string } | null) => void;
   setUpdateToastVisible: (visible: boolean) => void;
 
+  // Bottom drawer, explorer, right dock & editor status
+  explorerOpen: boolean;
+  setExplorerOpen: (open: boolean) => void;
+  toggleExplorer: () => void;
+  rightDockOpen: boolean;
+  rightDockWidth: number;
+  rightDockTools: Exclude<WorkspaceToolId, "code">[];
+  rightDockActiveTool: Exclude<WorkspaceToolId, "code"> | null;
+  popOutRequest: { tool: Exclude<WorkspaceToolId, "code">; nonce: number } | null;
+  setRightDockOpen: (open: boolean) => void;
+  toggleRightDock: () => void;
+  setRightDockWidth: (width: number) => void;
+  setRightDockActiveTool: (tool: Exclude<WorkspaceToolId, "code">) => void;
+  closeRightDockTool: (tool: Exclude<WorkspaceToolId, "code">) => void;
+  popOutRightDockTool: (tool: Exclude<WorkspaceToolId, "code">) => void;
+  bottomPanelOpen: boolean;
+  bottomPanelMinimized: boolean;
+  setBottomPanelOpen: (open: boolean) => void;
+  setBottomPanelMinimized: (minimized: boolean) => void;
+  toggleBottomPanel: () => void;
+  cursorPosition: { line: number; column: number };
+  setCursorPosition: (pos: { line: number; column: number }) => void;
+  postBuildMemory: { ramPercent: number; flashPercent: number } | null;
+  setPostBuildMemory: (
+    mem: { ramPercent: number; flashPercent: number } | null
+  ) => void;
+  clearTerminalNonce: number;
+  triggerClearTerminal: () => void;
+
   // Hardware & serial state
   ports: SerialPortInfo[];
   selectedPort: string;
@@ -132,6 +161,7 @@ const initialSettings: AppSettings = {
   editorLigatures: true,
   autoCheckUpdates: true,
   skippedUpdateVersion: null,
+  hasSeenWelcomeCard: false,
 };
 
 const initialEngineInfo: EngineStatus = {
@@ -160,9 +190,21 @@ export const useAppStore = create<AppState>((set, get) => ({
   openWorkspaceTool: (tool) => {
     const state = get();
     if (state.view === "workspace") {
+      if (tool === "code") {
+        set({
+          activePersona: tool,
+          panelRequest: { tool, nonce: Date.now() },
+        });
+        return;
+      }
+      const nextTools = state.rightDockTools.includes(tool)
+        ? state.rightDockTools
+        : [...state.rightDockTools, tool];
       set({
         activePersona: tool,
-        panelRequest: { tool, nonce: Date.now() },
+        rightDockOpen: true,
+        rightDockTools: nextTools,
+        rightDockActiveTool: tool,
       });
     } else if (tool === "pinouts" || tool === "calculator") {
       set({ activeModal: tool });
@@ -228,6 +270,69 @@ export const useAppStore = create<AppState>((set, get) => ({
   updateToastVisible: false,
   setAvailableUpdate: (availableUpdate) => set({ availableUpdate }),
   setUpdateToastVisible: (updateToastVisible) => set({ updateToastVisible }),
+
+  explorerOpen: true,
+  setExplorerOpen: (explorerOpen) => set({ explorerOpen }),
+  toggleExplorer: () =>
+    set((state) => ({ explorerOpen: !state.explorerOpen })),
+  rightDockOpen: true,
+  rightDockWidth: 340,
+  rightDockTools: ["pinouts", "libraries"],
+  rightDockActiveTool: "pinouts",
+  popOutRequest: null,
+  setRightDockOpen: (rightDockOpen) => set({ rightDockOpen }),
+  toggleRightDock: () =>
+    set((state) => ({ rightDockOpen: !state.rightDockOpen })),
+  setRightDockWidth: (width) =>
+    set({ rightDockWidth: Math.max(280, Math.min(650, Math.round(width))) }),
+  setRightDockActiveTool: (tool) =>
+    set({ rightDockActiveTool: tool, rightDockOpen: true, activePersona: tool }),
+  closeRightDockTool: (tool) =>
+    set((state) => {
+      const nextTools = state.rightDockTools.filter((t) => t !== tool);
+      const nextActive =
+        state.rightDockActiveTool === tool
+          ? nextTools[nextTools.length - 1] ?? null
+          : state.rightDockActiveTool;
+      return {
+        rightDockTools: nextTools,
+        rightDockActiveTool: nextActive,
+        rightDockOpen: nextTools.length > 0 ? state.rightDockOpen : false,
+      };
+    }),
+  popOutRightDockTool: (tool) =>
+    set((state) => {
+      const nextTools = state.rightDockTools.filter((t) => t !== tool);
+      const nextActive =
+        state.rightDockActiveTool === tool
+          ? nextTools[nextTools.length - 1] ?? null
+          : state.rightDockActiveTool;
+      return {
+        rightDockTools: nextTools,
+        rightDockActiveTool: nextActive,
+        rightDockOpen: nextTools.length > 0 ? state.rightDockOpen : false,
+        popOutRequest: { tool, nonce: Date.now() },
+      };
+    }),
+  bottomPanelOpen: true,
+  bottomPanelMinimized: false,
+  setBottomPanelOpen: (bottomPanelOpen) => set({ bottomPanelOpen }),
+  setBottomPanelMinimized: (bottomPanelMinimized) =>
+    set({ bottomPanelMinimized }),
+  toggleBottomPanel: () =>
+    set((state) => {
+      if (!state.bottomPanelOpen) {
+        return { bottomPanelOpen: true, bottomPanelMinimized: false };
+      }
+      return { bottomPanelOpen: false };
+    }),
+  cursorPosition: { line: 1, column: 1 },
+  setCursorPosition: (cursorPosition) => set({ cursorPosition }),
+  postBuildMemory: null,
+  setPostBuildMemory: (postBuildMemory) => set({ postBuildMemory }),
+  clearTerminalNonce: 0,
+  triggerClearTerminal: () =>
+    set((state) => ({ clearTerminalNonce: state.clearTerminalNonce + 1 })),
 
   ports: [],
   selectedPort: "",

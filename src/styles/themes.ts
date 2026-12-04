@@ -1,3 +1,4 @@
+import { tauriApi } from "@/api/tauri";
 import type { AppSettings, ThemeDefinition } from "@/types";
 
 export const ACCENT_SWATCHES = [
@@ -273,6 +274,10 @@ export function applyThemeDefinition(theme: ThemeDefinition): void {
     root.classList.add("dark");
   } else {
     root.classList.remove("dark");
+  }
+  const canvasHex = theme.tokens["--bg-canvas"];
+  if (canvasHex) {
+    void tauriApi.settings.setWindowCaptionColor(canvasHex).catch(() => {});
   }
 }
 

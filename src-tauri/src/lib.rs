@@ -23,6 +23,9 @@ pub fn run() {
             logger::init_logger(&app_data_dir);
             logger::log_info(&app_data_dir, "lib", "Fluxon starting up");
             app.manage(AppState::new(app_data_dir));
+            if let Some(window) = app.get_webview_window("main") {
+                os::windows_dwm::apply_caption_color(&window, "#0c0d10");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -37,7 +40,10 @@ pub fn run() {
             commands::settings_cmd::save_custom_theme,
             commands::settings_cmd::get_cached_font_css,
             commands::settings_cmd::download_and_cache_font,
+            commands::settings_cmd::set_window_caption_color,
             commands::project_cmd::get_recent_projects,
+            commands::project_cmd::toggle_pin_recent_project,
+            commands::project_cmd::remove_recent_project,
             commands::project_cmd::create_project,
             commands::project_cmd::open_project,
             commands::project_cmd::import_ino_sketch,
@@ -46,6 +52,9 @@ pub fn run() {
             commands::project_cmd::write_file,
             commands::project_cmd::create_file,
             commands::project_cmd::delete_file,
+            commands::project_cmd::create_folder,
+            commands::project_cmd::rename_file,
+            commands::project_cmd::reveal_in_explorer,
             commands::project_cmd::load_workspace_config,
             commands::project_cmd::save_workspace_config,
             commands::project_cmd::export_clean_project_zip,
@@ -69,6 +78,7 @@ pub fn run() {
             commands::lib_cmd::install_library,
             commands::lib_cmd::uninstall_library,
             commands::lib_cmd::list_installed_libraries,
+            commands::lib_cmd::list_installed_libraries_grouped,
             commands::mpy_cmd::mpy_list_files,
             commands::mpy_cmd::mpy_upload_file,
             commands::mpy_cmd::mpy_run_file,

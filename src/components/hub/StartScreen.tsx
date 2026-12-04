@@ -4,14 +4,15 @@ import {
   ArrowUpRight,
   Calculator,
   Clock,
-  Command,
   Cpu,
   FileCode2,
   FolderOpen,
   Loader2,
-  Palette,
+  Pin,
+  PinOff,
   Plus,
   Search,
+  Settings,
   X,
 } from "lucide-react";
 import { formatTauriError, tauriApi } from "@/api/tauri";
@@ -49,6 +50,21 @@ function formatRelativeTime(unixSecs: number): string {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
+function formatDisplayPath(fullPath: string, projectName: string): string {
+  let display = fullPath.trim();
+  // Collapse user home directory to ~/ or ~\
+  display = display.replace(/^[A-Za-z]:\\Users\\[^\\]+\\/, "~\\");
+  display = display.replace(/^\/(?:Users|home)\/[^/]+\//, "~/");
+
+  // Avoid redundant trailing <project>\<project> or <project>/<project>
+  const escaped = projectName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const dupRegex = new RegExp(`([\\\\/])${escaped}\\1${escaped}$`, "i");
+  if (dupRegex.test(display)) {
+    display = display.replace(dupRegex, `$1${projectName}`);
+  }
+  return display;
+}
+
 function FluxonLogo() {
   return (
     <svg
@@ -81,6 +97,12 @@ export function StartScreen() {
   const setView = useAppStore((s) => s.setView);
   const setActiveModal = useAppStore((s) => s.setActiveModal);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
+  const settings = useAppStore((s) => s.settings);
+  const applySettings = useAppStore((s) => s.applySettings);
+
+  const isMac =
+    typeof navigator !== "undefined" &&
+    navigator.platform.toLowerCase().includes("mac");
 
   const [search, setSearch] = useState("");
   const [newModalOpen, setNewModalOpen] = useState(false);
@@ -117,12 +139,47 @@ export function StartScreen() {
     );
   }, [recentProjects, search]);
 
+  const markWelcomeSeen = async () => {
+    if (settings.hasSeenWelcomeCard) return;
+    const updated = { ...settings, hasSeenWelcomeCard: true };
+    applySettings(updated);
+    try {
+      await tauriApi.settings.save(updated);
+    } catch {
+      // Ignore transient save errors
+    }
+  };
+
   const enterWorkspace = async (project: ProjectSummary) => {
     try {
       await useProjectStore.getState().loadProject(project);
+      await markWelcomeSeen();
       setActiveProject(project);
       setView("workspace");
       void loadRecent();
+    } catch (err) {
+      setHubError(formatTauriError(err));
+    }
+  };
+
+  const handleTogglePinRecent = async (
+    e: React.MouseEvent,
+    path: string
+  ) => {
+    e.stopPropagation();
+    try {
+      const updated = await tauriApi.project.togglePinRecent(path);
+      setRecentProjects(updated);
+    } catch (err) {
+      setHubError(formatTauriError(err));
+    }
+  };
+
+  const handleRemoveRecent = async (e: React.MouseEvent, path: string) => {
+    e.stopPropagation();
+    try {
+      const updated = await tauriApi.project.removeRecent(path);
+      setRecentProjects(updated);
     } catch (err) {
       setHubError(formatTauriError(err));
     }
@@ -209,7 +266,7 @@ export function StartScreen() {
                 type="button"
                 onClick={() => setActiveModal("pinouts")}
                 title="Board Pinout Viewer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-fluxon-surface hover:bg-fluxon-elevated border border-fluxon-border text-xs font-mono text-fluxon-muted hover:text-fluxon-text transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-fluxon-surface text-xs font-mono text-fluxon-muted hover:text-fluxon-text transition-colors"
               >
                 <Cpu className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Pinouts</span>
@@ -218,7 +275,7 @@ export function StartScreen() {
                 type="button"
                 onClick={() => setActiveModal("calculator")}
                 title="Hardware Quick-Calc"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-fluxon-surface hover:bg-fluxon-elevated border border-fluxon-border text-xs font-mono text-fluxon-muted hover:text-fluxon-text transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded hover:bg-fluxon-surface text-xs font-mono text-fluxon-muted hover:text-fluxon-text transition-colors"
               >
                 <Calculator className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Calc</span>
@@ -226,20 +283,24 @@ export function StartScreen() {
               <button
                 type="button"
                 onClick={() => setActiveModal("settings")}
-                title="Appearance, Themes & Fonts"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-fluxon-surface hover:bg-fluxon-elevated border border-fluxon-border text-xs font-mono text-fluxon-muted hover:text-fluxon-text transition-colors"
+                title="Settings & Themes"
+                className="p-1.5 rounded hover:bg-fluxon-surface text-fluxon-muted hover:text-fluxon-text transition-colors"
               >
-                <Palette className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Themes</span>
+                <Settings className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
-                title="Command Palette (Ctrl+K)"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-fluxon-surface hover:bg-fluxon-elevated border border-fluxon-border text-xs font-mono text-fluxon-muted hover:text-fluxon-text transition-colors"
+                title={`Command Palette (${isMac ? "⌘K" : "Ctrl+K"})`}
+                className="inline-flex items-center justify-between gap-4 min-w-[165px] px-3 py-1.5 rounded bg-fluxon-surface/80 hover:bg-fluxon-elevated border border-fluxon-border text-xs font-mono text-fluxon-muted hover:text-fluxon-text transition-colors"
               >
-                <Command className="w-3.5 h-3.5" />
-                <span>Ctrl+K</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Search className="w-3.5 h-3.5 text-fluxon-dim" />
+                  <span>Search...</span>
+                </span>
+                <span className="text-[10px] text-fluxon-dim">
+                  {isMac ? "⌘K" : "Ctrl+K"}
+                </span>
               </button>
             </div>
           </header>
@@ -311,14 +372,25 @@ export function StartScreen() {
                   </div>
                 ) : (
                   filteredProjects.map((project) => (
-                    <button
+                    <div
                       key={project.path}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
+                      title={project.path}
                       onClick={() => handleOpenRecent(project.path)}
-                      className="w-full text-left px-4 py-3 hover:bg-fluxon-elevated/70 transition-colors flex items-center justify-between gap-3 group"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          void handleOpenRecent(project.path);
+                        }
+                      }}
+                      className="w-full text-left px-4 py-3 hover:bg-fluxon-elevated/70 transition-colors flex items-center justify-between gap-3 group cursor-pointer"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2">
+                          {project.pinned && (
+                            <Pin className="w-3 h-3 text-fluxon-accent shrink-0" />
+                          )}
                           <span className="text-sm font-medium text-fluxon-text group-hover:text-white truncate">
                             {project.name}
                           </span>
@@ -327,16 +399,46 @@ export function StartScreen() {
                           </span>
                         </div>
                         <p className="text-xs font-mono text-fluxon-dim truncate mt-1">
-                          {project.path}
+                          {formatDisplayPath(project.path, project.name)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] font-mono text-fluxon-dim">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) =>
+                            void handleTogglePinRecent(e, project.path)
+                          }
+                          title={
+                            project.pinned ? "Unpin project" : "Pin to top"
+                          }
+                          className={`p-1 rounded hover:bg-fluxon-bg text-fluxon-dim hover:text-fluxon-text transition-opacity ${
+                            project.pinned
+                              ? "opacity-100 text-fluxon-accent"
+                              : "opacity-0 group-hover:opacity-100"
+                          }`}
+                        >
+                          {project.pinned ? (
+                            <PinOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Pin className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) =>
+                            void handleRemoveRecent(e, project.path)
+                          }
+                          title="Remove from recent"
+                          className="p-1 rounded hover:bg-fluxon-bg text-fluxon-dim hover:text-fluxon-accent opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-[11px] font-mono text-fluxon-dim ml-1">
                           {formatRelativeTime(project.lastOpened)}
                         </span>
                         <ArrowUpRight className="w-4 h-4 text-fluxon-dim group-hover:text-fluxon-accent transition-colors" />
                       </div>
-                    </button>
+                    </div>
                   ))
                 )}
               </div>
@@ -400,25 +502,42 @@ export function StartScreen() {
                 </button>
               </div>
 
-              <div className="bg-fluxon-surface border border-fluxon-border rounded-lg p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <h3 className="text-xs font-mono uppercase tracking-wider text-fluxon-muted font-semibold mb-2">
-                    Unified Toolchain
-                  </h3>
-                  <p className="text-xs text-fluxon-muted leading-relaxed">
-                    Fluxon isolates PlatformIO Core,{" "}
-                    <span className="font-mono text-fluxon-text">mpremote</span>
-                    , and{" "}
-                    <span className="font-mono text-fluxon-text">esptool</span>{" "}
-                    inside a self-contained Python 3.12 runtime—no global Python
-                    or VS Code extensions required.
-                  </p>
+              {!settings.hasSeenWelcomeCard && (
+                <div className="bg-fluxon-surface border border-fluxon-border rounded-lg p-5 flex-1 flex flex-col justify-between relative">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <h3 className="text-xs font-mono uppercase tracking-wider text-fluxon-muted font-semibold">
+                        Unified Toolchain
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => void markWelcomeSeen()}
+                        title="Dismiss"
+                        aria-label="Dismiss Unified Toolchain card"
+                        className="p-0.5 rounded text-fluxon-dim hover:text-fluxon-text hover:bg-fluxon-elevated transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-xs text-fluxon-muted leading-relaxed">
+                      Fluxon isolates PlatformIO Core,{" "}
+                      <span className="font-mono text-fluxon-text">
+                        mpremote
+                      </span>
+                      , and{" "}
+                      <span className="font-mono text-fluxon-text">
+                        esptool
+                      </span>{" "}
+                      inside a self-contained Python 3.12 runtime—no global
+                      Python or VS Code extensions required.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-fluxon-border flex items-center justify-between text-[11px] font-mono text-fluxon-dim">
+                    <span>C++ · Arduino · HAL</span>
+                    <span>MicroPython · REPL</span>
+                  </div>
                 </div>
-                <div className="mt-4 pt-3 border-t border-fluxon-border flex items-center justify-between text-[11px] font-mono text-fluxon-dim">
-                  <span>C++ · Arduino · HAL</span>
-                  <span>MicroPython · REPL</span>
-                </div>
-              </div>
+              )}
             </section>
           </div>
         </div>

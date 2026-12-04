@@ -277,3 +277,12 @@ pub async fn download_and_cache_font(
     );
     Ok(css)
 }
+
+#[tauri::command]
+pub async fn set_window_caption_color(
+    window: tauri::WebviewWindow,
+    hex: String,
+) -> Result<(), FluxonError> {
+    crate::os::windows_dwm::apply_caption_color(&window, &hex);
+    Ok(())
+}

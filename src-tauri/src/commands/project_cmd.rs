@@ -23,6 +23,8 @@ pub struct ProjectSummary {
     pub board: String,
     pub framework: Option<String>,
     pub last_opened: i64,
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,23 +112,22 @@ fn read_recent_projects_file(file_path: &Path) -> Result<Vec<ProjectSummary>, Fl
         )
         .with_details(e.to_string())
     })?;
-    projects.sort_by(|a, b| b.last_opened.cmp(&a.last_opened));
+    projects.sort_by(|a, b| {
+        b.pinned
+            .cmp(&a.pinned)
+            .then_with(|| b.last_opened.cmp(&a.last_opened))
+    });
     Ok(projects)
 }
 
-fn upsert_recent_project(state: &AppState, summary: &ProjectSummary) -> Result<(), FluxonError> {
+fn write_recent_projects_file(
+    state: &AppState,
+    projects: &[ProjectSummary],
+) -> Result<(), FluxonError> {
     std::fs::create_dir_all(&state.app_data_dir)
         .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to create app data dir", e))?;
 
-    let recent_file = state.recent_projects_file();
-    let mut projects = read_recent_projects_file(&recent_file).unwrap_or_default();
-
-    let normalized_target = summary.path.to_lowercase();
-    projects.retain(|p| p.path.to_lowercase() != normalized_target);
-    projects.insert(0, summary.clone());
-    projects.truncate(20);
-
-    let json = serde_json::to_string_pretty(&projects).map_err(|e| {
+    let json = serde_json::to_string_pretty(projects).map_err(|e| {
         FluxonError::new(
             "RECENT_SERIALIZE_ERROR",
             "commands::project_cmd",
@@ -134,8 +135,34 @@ fn upsert_recent_project(state: &AppState, summary: &ProjectSummary) -> Result<(
         )
         .with_details(e.to_string())
     })?;
-    std::fs::write(&recent_file, json)
+    std::fs::write(state.recent_projects_file(), json)
         .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to write recent.json", e))?;
+    Ok(())
+}
+
+fn upsert_recent_project(state: &AppState, summary: &ProjectSummary) -> Result<(), FluxonError> {
+    let recent_file = state.recent_projects_file();
+    let mut projects = read_recent_projects_file(&recent_file).unwrap_or_default();
+
+    let normalized_target = summary.path.to_lowercase();
+    let was_pinned = projects
+        .iter()
+        .find(|p| p.path.to_lowercase() == normalized_target)
+        .map(|p| p.pinned)
+        .unwrap_or(false);
+
+    projects.retain(|p| p.path.to_lowercase() != normalized_target);
+    let mut updated = summary.clone();
+    updated.pinned = was_pinned || summary.pinned;
+    projects.insert(0, updated);
+    projects.sort_by(|a, b| {
+        b.pinned
+            .cmp(&a.pinned)
+            .then_with(|| b.last_opened.cmp(&a.last_opened))
+    });
+    projects.truncate(20);
+
+    write_recent_projects_file(state, &projects)?;
 
     if let Ok(mut active) = state.active_project.lock() {
         *active = Some(summary.path.clone());
@@ -233,6 +260,39 @@ pub async fn get_recent_projects(
     state: State<'_, AppState>,
 ) -> Result<Vec<ProjectSummary>, FluxonError> {
     read_recent_projects_file(&state.recent_projects_file())
+}
+
+#[tauri::command]
+pub async fn toggle_pin_recent_project(
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<ProjectSummary>, FluxonError> {
+    let mut projects = read_recent_projects_file(&state.recent_projects_file())?;
+    let target = path.to_lowercase();
+    for p in &mut projects {
+        if p.path.to_lowercase() == target {
+            p.pinned = !p.pinned;
+        }
+    }
+    projects.sort_by(|a, b| {
+        b.pinned
+            .cmp(&a.pinned)
+            .then_with(|| b.last_opened.cmp(&a.last_opened))
+    });
+    write_recent_projects_file(&state, &projects)?;
+    Ok(projects)
+}
+
+#[tauri::command]
+pub async fn remove_recent_project(
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<ProjectSummary>, FluxonError> {
+    let mut projects = read_recent_projects_file(&state.recent_projects_file())?;
+    let target = path.to_lowercase();
+    projects.retain(|p| p.path.to_lowercase() != target);
+    write_recent_projects_file(&state, &projects)?;
+    Ok(projects)
 }
 
 #[tauri::command]
@@ -339,6 +399,7 @@ pub async fn create_project(
         board: request.board,
         framework: request.framework,
         last_opened: now_unix_secs(),
+        pinned: false,
     };
 
     upsert_recent_project(&state, &summary)?;
@@ -426,6 +487,7 @@ pub async fn import_ino_sketch(
         board,
         framework: Some("arduino".to_string()),
         last_opened: now_unix_secs(),
+        pinned: false,
     };
 
     upsert_recent_project(&state, &summary)?;
@@ -498,6 +560,7 @@ pub async fn open_project(
         board,
         framework,
         last_opened: now_unix_secs(),
+        pinned: false,
     };
 
     upsert_recent_project(&state, &summary)?;
@@ -621,6 +684,99 @@ pub async fn delete_file(path: String) -> Result<(), FluxonError> {
             FluxonError::io("commands::project_cmd", format!("Failed to delete file {path}"), e)
         })
     }
+}
+
+#[tauri::command]
+pub async fn create_folder(path: String) -> Result<(), FluxonError> {
+    let target = PathBuf::from(&path);
+    if target.exists() {
+        return Err(FluxonError::new(
+            "DIR_EXISTS",
+            "commands::project_cmd",
+            format!("Folder already exists: {path}"),
+        ));
+    }
+    std::fs::create_dir_all(&target).map_err(|e| {
+        FluxonError::io("commands::project_cmd", format!("Failed to create folder {path}"), e)
+    })
+}
+
+#[tauri::command]
+pub async fn rename_file(old_path: String, new_path: String) -> Result<(), FluxonError> {
+    let src = PathBuf::from(&old_path);
+    let dst = PathBuf::from(&new_path);
+    if !src.exists() {
+        return Err(FluxonError::new(
+            "FILE_NOT_FOUND",
+            "commands::project_cmd",
+            format!("Path does not exist: {old_path}"),
+        ));
+    }
+    if dst.exists() {
+        return Err(FluxonError::new(
+            "FILE_EXISTS",
+            "commands::project_cmd",
+            format!("Target already exists: {new_path}"),
+        ));
+    }
+    std::fs::rename(&src, &dst).map_err(|e| {
+        FluxonError::io(
+            "commands::project_cmd",
+            format!("Failed to rename {old_path} to {new_path}"),
+            e,
+        )
+    })
+}
+
+#[tauri::command]
+pub async fn reveal_in_explorer(path: String) -> Result<(), FluxonError> {
+    let target = PathBuf::from(&path);
+    if !target.exists() {
+        return Err(FluxonError::new(
+            "FILE_NOT_FOUND",
+            "commands::project_cmd",
+            format!("Path does not exist: {path}"),
+        ));
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = std::process::Command::new("explorer.exe");
+        if target.is_dir() {
+            cmd.arg(&target);
+        } else {
+            cmd.arg(format!("/select,{}", target.display()));
+        }
+        cmd.creation_flags(crate::state::CREATE_NO_WINDOW);
+        cmd.spawn().map_err(|e| {
+            FluxonError::io("commands::project_cmd", "Failed to open Windows Explorer", e)
+        })?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg("-R")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to reveal in Finder", e))?;
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let dir = if target.is_dir() {
+            target
+        } else {
+            target.parent().unwrap_or(&target).to_path_buf()
+        };
+        std::process::Command::new("xdg-open")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| FluxonError::io("commands::project_cmd", "Failed to open file manager", e))?;
+    }
+
+    Ok(())
 }
 
 #[tauri::command]

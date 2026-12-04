@@ -52,7 +52,7 @@ export function CrashDecoderPanel() {
   };
 
   return (
-    <div className="h-full w-full bg-fluxon-surface flex flex-col overflow-hidden">
+    <div className="h-full w-full bg-fluxon-surface flex flex-col overflow-hidden select-text">
       {/* Header */}
       <div className="h-9 px-3 border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0 select-none">
         <div className="flex items-center gap-2">

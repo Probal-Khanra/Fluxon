@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Bug,
   Check,
   ChevronUp,
   Copy,
   Download,
   Loader2,
   RefreshCw,
+  Settings,
   Sparkles,
   Stethoscope,
   Usb,
@@ -30,27 +30,21 @@ export function EngineStatusBar() {
   const clangdStatus = useAppStore((s) => s.clangdStatus);
   const availableUpdate = useAppStore((s) => s.availableUpdate);
   const setUpdateToastVisible = useAppStore((s) => s.setUpdateToastVisible);
+  const view = useAppStore((s) => s.view);
+  const setActiveModal = useAppStore((s) => s.setActiveModal);
+  const cursorPosition = useAppStore((s) => s.cursorPosition);
   const projectPath = useProjectStore((s) => s.projectPath);
+  const projectName = useProjectStore((s) => s.projectName);
   const projectMode = useProjectStore((s) => s.projectMode);
+  const activeTabPath = useProjectStore((s) => s.activeTabPath);
+  const buildState = useProjectStore((s) => s.buildState);
 
   const [portsOpen, setPortsOpen] = useState(false);
   const [lspOpen, setLspOpen] = useState(false);
   const [copiedWinget, setCopiedWinget] = useState(false);
   const [refreshingPorts, setRefreshingPorts] = useState(false);
-  const [copiedReport, setCopiedReport] = useState(false);
   const [doctorOpen, setDoctorOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const handleCopyDiagnosticReport = async () => {
-    try {
-      const report = await tauriApi.diagnostics.getReport();
-      await navigator.clipboard.writeText(report);
-      setCopiedReport(true);
-      window.setTimeout(() => setCopiedReport(false), 2000);
-    } catch {
-      // Ignore clipboard/IPC errors
-    }
-  };
 
   const refreshPorts = async () => {
     setRefreshingPorts(true);
@@ -140,23 +134,31 @@ export function EngineStatusBar() {
   const progressMessage =
     bootstrapProgress?.message || engineInfo.message || "Checking engine...";
 
+  const activeBreadcrumb = (() => {
+    if (view !== "workspace" || !projectPath || !activeTabPath) return null;
+    const normProj = projectPath.replace(/\\/g, "/").replace(/\/+$/, "");
+    const normTab = activeTabPath.replace(/\\/g, "/");
+    const rel = normTab.toLowerCase().startsWith(normProj.toLowerCase())
+      ? normTab.slice(normProj.length).replace(/^\/+/, "")
+      : normTab.split("/").pop() || normTab;
+    return [projectName || "Project", ...rel.split("/")].join(" / ");
+  })();
+
   return (
     <footer className="h-6 px-3 bg-fluxon-surface border-t border-fluxon-border flex items-center justify-between text-[11px] font-mono text-fluxon-muted select-none shrink-0">
-      {/* Left: Engine status & live progress */}
+      {/* Left: Active breadcrumb + only visible when building/bootstrapping/error/update */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-        {engineStatus === "checking" && (
-          <div className="flex items-center gap-1.5 text-fluxon-muted">
-            <Loader2 className="w-3 h-3 animate-spin text-fluxon-dim" />
-            <span>Checking engine...</span>
-          </div>
+        {activeBreadcrumb && (
+          <span className="truncate text-fluxon-dim max-w-[320px]">
+            {activeBreadcrumb}
+          </span>
         )}
 
-        {engineStatus === "ready" && (
-          <div className="flex items-center gap-1.5 text-fluxon-muted">
-            <span className="w-1.5 h-1.5 rounded-full bg-fluxon-success shrink-0" />
-            <span className="text-fluxon-text">Engine Ready</span>
-            <span className="text-fluxon-dim hidden sm:inline">
-              · PlatformIO + MicroPython
+        {buildState !== "idle" && (
+          <div className="flex items-center gap-1.5 text-fluxon-text shrink-0">
+            <Loader2 className="w-3 h-3 animate-spin text-fluxon-accent" />
+            <span>
+              {buildState === "compiling" ? "Compiling..." : "Flashing..."}
             </span>
           </div>
         )}
@@ -200,10 +202,7 @@ export function EngineStatusBar() {
             </button>
           </div>
         )}
-      </div>
 
-      {/* Right: Update Pill, LSP IntelliSense, Connection Doctor, diagnostic copy button & live COM ports */}
-      <div className="relative flex items-center gap-1.5 shrink-0" ref={dropdownRef}>
         {availableUpdate && (
           <button
             type="button"
@@ -215,124 +214,132 @@ export function EngineStatusBar() {
             <span>Update v{availableUpdate.version}</span>
           </button>
         )}
+      </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setLspOpen((prev) => !prev);
-            setPortsOpen(false);
-          }}
-          title="IntelliSense (clangd) Status"
-          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text transition-colors"
-        >
-          <Sparkles
-            className={`w-3 h-3 ${
-              lspState === "ready"
-                ? "text-fluxon-success"
-                : lspState === "indexing"
-                ? "text-fluxon-warning animate-pulse"
-                : lspState === "missing" || lspState === "error"
-                ? "text-fluxon-accent"
-                : "text-fluxon-dim"
-            }`}
-          />
-          <span className="text-[11px]">
-            {lspState === "ready"
-              ? "LSP: Ready"
-              : lspState === "indexing"
-              ? "LSP: Indexing..."
-              : lspState === "missing"
-              ? "No clangd"
-              : lspState === "error"
-              ? "LSP: Error"
-              : "LSP: Idle"}
-          </span>
-        </button>
-
-        {lspOpen && (
-          <div className="absolute bottom-full right-24 mb-1.5 w-80 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl overflow-hidden z-50 p-3 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-fluxon-muted">
-                C/C++ IntelliSense (clangd)
+      {/* Right: Context-aware status indicators & live COM ports */}
+      <div className="relative flex items-center gap-1.5 shrink-0" ref={dropdownRef}>
+        {view === "workspace" && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setLspOpen((prev) => !prev);
+                setPortsOpen(false);
+              }}
+              title="IntelliSense (clangd) Status"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text transition-colors"
+            >
+              <Sparkles
+                className={`w-3 h-3 ${
+                  lspState === "ready"
+                    ? "text-fluxon-success"
+                    : lspState === "indexing"
+                    ? "text-fluxon-warning animate-pulse"
+                    : lspState === "missing" || lspState === "error"
+                    ? "text-fluxon-accent"
+                    : "text-fluxon-dim"
+                }`}
+              />
+              <span className="text-[11px]">
+                {lspState === "ready"
+                  ? "LSP: Ready"
+                  : lspState === "indexing"
+                  ? "LSP: Indexing..."
+                  : lspState === "missing"
+                  ? "No clangd"
+                  : lspState === "error"
+                  ? "LSP: Error"
+                  : "LSP: Idle"}
               </span>
-              <span className="text-[10px] font-mono text-fluxon-dim">
-                {clangdStatus?.available ? "Installed" : "Not Found"}
-              </span>
-            </div>
+            </button>
 
-            {clangdStatus?.available ? (
-              <>
-                <div className="text-[11px] font-mono text-fluxon-muted truncate">
-                  {clangdStatus.version || clangdStatus.path}
+            {lspOpen && (
+              <div className="absolute bottom-full right-24 mb-1.5 w-80 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl overflow-hidden z-50 p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-fluxon-muted">
+                    C/C++ IntelliSense (clangd)
+                  </span>
+                  <span className="text-[10px] font-mono text-fluxon-dim">
+                    {clangdStatus?.available ? "Installed" : "Not Found"}
+                  </span>
                 </div>
-                {projectPath && projectMode === "cpp" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLspOpen(false);
-                      void lspClient.startForProject(projectPath, false);
-                    }}
-                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-xs font-sans font-medium text-fluxon-text"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    <span>Regenerate compile_commands.json</span>
-                  </button>
-                )}
-              </>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-xs font-sans text-fluxon-muted">
-                  Install LLVM <span className="font-mono text-fluxon-text">clangd</span> on Windows for C/C++ autocomplete and diagnostics:
-                </p>
-                <div className="flex items-center gap-1.5 bg-fluxon-bg border border-fluxon-border rounded px-2.5 py-1.5">
-                  <code className="text-[11px] font-mono text-fluxon-text flex-1 truncate">
-                    winget install LLVM.LLVM
-                  </code>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText("winget install LLVM.LLVM");
-                      setCopiedWinget(true);
-                      window.setTimeout(() => setCopiedWinget(false), 2000);
-                    }}
-                    className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
-                    title="Copy command"
-                  >
-                    {copiedWinget ? (
-                      <Check className="w-3 h-3 text-fluxon-success" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
+
+                {clangdStatus?.available ? (
+                  <>
+                    <div className="text-[11px] font-mono text-fluxon-muted truncate">
+                      {clangdStatus.version || clangdStatus.path}
+                    </div>
+                    {projectPath && projectMode === "cpp" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLspOpen(false);
+                          void lspClient.startForProject(projectPath, false);
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-xs font-sans font-medium text-fluxon-text"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Regenerate compile_commands.json</span>
+                      </button>
                     )}
-                  </button>
-                </div>
+                  </>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-xs font-sans text-fluxon-muted">
+                      Install LLVM <span className="font-mono text-fluxon-text">clangd</span> on Windows for C/C++ autocomplete and diagnostics:
+                    </p>
+                    <div className="flex items-center gap-1.5 bg-fluxon-bg border border-fluxon-border rounded px-2.5 py-1.5">
+                      <code className="text-[11px] font-mono text-fluxon-text flex-1 truncate">
+                        winget install LLVM.LLVM
+                      </code>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText("winget install LLVM.LLVM");
+                          setCopiedWinget(true);
+                          window.setTimeout(() => setCopiedWinget(false), 2000);
+                        }}
+                        className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+                        title="Copy command"
+                      >
+                        {copiedWinget ? (
+                          <Check className="w-3 h-3 text-fluxon-success" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
-          </div>
+          </>
+        )}
+
+        {view === "hub" && (
+          <button
+            type="button"
+            onClick={() => setDoctorOpen(true)}
+            title="Board Connection Doctor"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text transition-colors"
+          >
+            <Stethoscope className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {view === "workspace" && activeTabPath && (
+          <span className="text-[11px] text-fluxon-dim tabular-nums px-1.5">
+            Ln {cursorPosition.line}, Col {cursorPosition.column}
+          </span>
         )}
 
         <button
           type="button"
-          onClick={() => setDoctorOpen(true)}
-          title="Board Connection Doctor"
+          onClick={() => setActiveModal("settings")}
+          title="Settings & Themes"
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text transition-colors"
         >
-          <Stethoscope className="w-3.5 h-3.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleCopyDiagnosticReport}
-          title="Copy Diagnostic Report (Markdown)"
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text transition-colors"
-        >
-          {copiedReport ? (
-            <Check className="w-3.5 h-3.5 text-fluxon-success" />
-          ) : (
-            <Bug className="w-3.5 h-3.5" />
-          )}
-          {copiedReport && (
-            <span className="text-[11px] text-fluxon-success">Copied</span>
-          )}
+          <Settings className="w-3.5 h-3.5" />
         </button>
 
         <button

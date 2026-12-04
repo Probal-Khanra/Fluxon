@@ -277,12 +277,19 @@ export function TelemetryPlotterPanel() {
     return () => window.clearInterval(timer);
   }, [simulating, pushSample]);
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
     samplesRef.current = [];
     setChannels([]);
     setLatestValues({});
     drawChart();
-  };
+  }, [drawChart]);
+
+  const clearTerminalNonce = useAppStore((s) => s.clearTerminalNonce);
+  useEffect(() => {
+    if (clearTerminalNonce > 0) {
+      handleClear();
+    }
+  }, [clearTerminalNonce, handleClear]);
 
   const handleExportCsv = () => {
     if (samplesRef.current.length === 0 || channels.length === 0) return;

@@ -5,8 +5,25 @@ use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use tauri::State;
 use tokio::process::Command;
+use tokio::sync::Mutex;
+
+static PIO_INI_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+fn pio_ini_mutex() -> &'static Mutex<()> {
+    PIO_INI_LOCK.get_or_init(|| Mutex::new(()))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledLibraryGroup {
+    pub name: String,
+    pub spec: String,
+    pub is_primary: bool,
+    pub dependencies: Vec<String>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -211,7 +228,8 @@ pub async fn install_library(
         return Err(err);
     }
 
-    // Update platformio.ini lib_deps
+    // Update platformio.ini lib_deps (serialized to prevent concurrent write races)
+    let _guard = pio_ini_mutex().lock().await;
     let ini_path = project_dir.join("platformio.ini");
     if ini_path.exists() {
         if let Ok(raw) = std::fs::read_to_string(&ini_path) {
@@ -253,6 +271,7 @@ pub async fn uninstall_library(
         let _ = cmd.output().await;
     }
 
+    let _guard = pio_ini_mutex().lock().await;
     let ini_path = project_dir.join("platformio.ini");
     if ini_path.exists() {
         if let Ok(raw) = std::fs::read_to_string(&ini_path) {
@@ -314,4 +333,129 @@ pub async fn list_installed_libraries(project_path: String) -> Result<Vec<String
     }
 
     Ok(libs)
+}
+
+fn normalize_lib_name(spec: &str) -> String {
+    let trimmed = spec.trim();
+    let without_ver = trimmed.split('@').next().unwrap_or(trimmed);
+    let last_seg = without_ver
+        .rsplit('/')
+        .next()
+        .unwrap_or(without_ver)
+        .trim_end_matches(".git");
+    last_seg.trim().to_string()
+}
+
+#[tauri::command]
+pub async fn list_installed_libraries_grouped(
+    project_path: String,
+) -> Result<Vec<InstalledLibraryGroup>, FluxonError> {
+    let project_dir = PathBuf::from(&project_path);
+    let ini_path = project_dir.join("platformio.ini");
+    let mut primary_specs = Vec::new();
+
+    if ini_path.exists() {
+        if let Ok(raw) = std::fs::read_to_string(&ini_path) {
+            let cfg = parse_pio_ini(&raw);
+            primary_specs.extend(cfg.lib_deps);
+        }
+    }
+
+    let mut installed_dirs: Vec<String> = Vec::new();
+    let mut dep_map: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+
+    let libdeps_dir = project_dir.join(".pio").join("libdeps");
+    if libdeps_dir.exists() {
+        if let Ok(envs) = std::fs::read_dir(&libdeps_dir) {
+            for env_entry in envs.flatten() {
+                if env_entry.path().is_dir() {
+                    if let Ok(pkgs) = std::fs::read_dir(env_entry.path()) {
+                        for pkg in pkgs.flatten() {
+                            if pkg.path().is_dir() {
+                                let dir_name = pkg.file_name().to_string_lossy().to_string();
+                                if !installed_dirs
+                                    .iter()
+                                    .any(|d| d.eq_ignore_ascii_case(&dir_name))
+                                {
+                                    installed_dirs.push(dir_name.clone());
+                                }
+                                let lib_json = pkg.path().join("library.json");
+                                if let Ok(raw_json) = std::fs::read_to_string(&lib_json) {
+                                    if let Ok(val) = serde_json::from_str::<Value>(&raw_json) {
+                                        if let Some(deps) =
+                                            val.get("dependencies").and_then(|d| d.as_array())
+                                        {
+                                            let dep_names: Vec<String> = deps
+                                                .iter()
+                                                .filter_map(|d| {
+                                                    d.get("name")
+                                                        .and_then(|n| n.as_str())
+                                                        .or_else(|| d.as_str())
+                                                        .map(ToString::to_string)
+                                                })
+                                                .collect();
+                                            dep_map.insert(dir_name.to_lowercase(), dep_names);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut claimed_subs: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut groups: Vec<InstalledLibraryGroup> = Vec::new();
+
+    for spec in &primary_specs {
+        let name = normalize_lib_name(spec);
+        claimed_subs.insert(name.to_lowercase());
+        let declared_deps = dep_map.get(&name.to_lowercase()).cloned().unwrap_or_default();
+        let mut matched_deps = Vec::new();
+        for dep in declared_deps {
+            if !dep.eq_ignore_ascii_case(&name)
+                && !primary_specs
+                    .iter()
+                    .any(|p| normalize_lib_name(p).eq_ignore_ascii_case(&dep))
+            {
+                claimed_subs.insert(dep.to_lowercase());
+                matched_deps.push(dep);
+            }
+        }
+        groups.push(InstalledLibraryGroup {
+            name,
+            spec: spec.clone(),
+            is_primary: true,
+            dependencies: matched_deps,
+        });
+    }
+
+    let unclaimed: Vec<String> = installed_dirs
+        .into_iter()
+        .filter(|d| !claimed_subs.contains(&d.to_lowercase()))
+        .collect();
+
+    if !unclaimed.is_empty() {
+        if let Some(first) = groups.first_mut() {
+            for u in unclaimed {
+                if !first.dependencies.iter().any(|d| d.eq_ignore_ascii_case(&u)) {
+                    first.dependencies.push(u);
+                }
+            }
+        } else {
+            for u in unclaimed {
+                groups.push(InstalledLibraryGroup {
+                    name: u.clone(),
+                    spec: u,
+                    is_primary: false,
+                    dependencies: Vec::new(),
+                });
+            }
+        }
+    }
+
+    Ok(groups)
 }

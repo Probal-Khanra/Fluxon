@@ -256,6 +256,15 @@ export function CommandPalette() {
         run: () => void checkForAppUpdate(false),
       },
       {
+        id: "toggle-bottom-panel",
+        label: "View: Toggle Bottom Panel",
+        shortcut: "Ctrl+`",
+        category: "View",
+        icon: LayoutGrid,
+        requiresProject: true,
+        run: () => useAppStore.getState().toggleBottomPanel(),
+      },
+      {
         id: "about-fluxon",
         label: "About Fluxon",
         category: "Help",

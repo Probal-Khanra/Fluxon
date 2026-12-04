@@ -14,6 +14,7 @@ import type {
   EngineStatus,
   FileNode,
   FluxonError,
+  InstalledLibraryGroup,
   LibrarySearchResult,
   MemoryAnalysis,
   MpyFileEntry,
@@ -56,6 +57,10 @@ export const tauriApi = {
 
   project: {
     getRecent: () => invoke<ProjectSummary[]>("get_recent_projects"),
+    togglePinRecent: (path: string) =>
+      invoke<ProjectSummary[]>("toggle_pin_recent_project", { path }),
+    removeRecent: (path: string) =>
+      invoke<ProjectSummary[]>("remove_recent_project", { path }),
     create: (request: CreateProjectRequest) =>
       invoke<ProjectSummary>("create_project", { request }),
     open: (path: string) => invoke<ProjectSummary>("open_project", { path }),
@@ -68,6 +73,11 @@ export const tauriApi = {
       invoke<void>("write_file", { path, content }),
     createFile: (path: string) => invoke<void>("create_file", { path }),
     deleteFile: (path: string) => invoke<void>("delete_file", { path }),
+    createFolder: (path: string) => invoke<void>("create_folder", { path }),
+    renameFile: (oldPath: string, newPath: string) =>
+      invoke<void>("rename_file", { oldPath, newPath }),
+    revealInExplorer: (path: string) =>
+      invoke<void>("reveal_in_explorer", { path }),
     loadWorkspaceConfig: (projectPath: string) =>
       invoke<WorkspaceConfig>("load_workspace_config", { projectPath }),
     saveWorkspaceConfig: (projectPath: string, config: WorkspaceConfig) =>
@@ -162,6 +172,10 @@ export const tauriApi = {
       invoke<void>("uninstall_library", { projectPath, libName }),
     listInstalled: (projectPath: string) =>
       invoke<string[]>("list_installed_libraries", { projectPath }),
+    listInstalledGrouped: (projectPath: string) =>
+      invoke<InstalledLibraryGroup[]>("list_installed_libraries_grouped", {
+        projectPath,
+      }),
   },
 
   mpy: {
@@ -186,6 +200,8 @@ export const tauriApi = {
       invoke<string | null>("get_cached_font_css", { fontName }),
     downloadAndCacheFont: (fontName: string) =>
       invoke<string>("download_and_cache_font", { fontName }),
+    setWindowCaptionColor: (hex: string) =>
+      invoke<void>("set_window_caption_color", { hex }),
   },
 
   pinouts: {
