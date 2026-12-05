@@ -1,0 +1,38 @@
+{
+  "id": "esp32-c6-devkit",
+  "name": "Espressif ESP32-C6 DevKit",
+  "mcu": "ESP32-C6 (RISC-V Wi-Fi 6 / Zigbee)",
+  "logicVoltage": "3.3V",
+  "leftPins": [
+    { "pin": 1, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 2, "label": "EN / RST", "gpio": "CHIP_PU", "buses": ["strapping"], "voltage": "3.3V", "warning": "Chip Enable / Reset." },
+    { "pin": 3, "label": "IO0 / ADC0", "gpio": "GPIO0", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 4, "label": "IO1 / ADC1", "gpio": "GPIO1", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 5, "label": "IO2 / ADC2", "gpio": "GPIO2", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 6, "label": "IO3 / ADC3", "gpio": "GPIO3", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 7, "label": "IO4 / SCK", "gpio": "GPIO4", "buses": ["spi", "adc"], "voltage": "3.3V" },
+    { "pin": 8, "label": "IO5 / MISO", "gpio": "GPIO5", "buses": ["spi", "adc"], "voltage": "3.3V" },
+    { "pin": 9, "label": "IO6 / MOSI", "gpio": "GPIO6", "buses": ["spi", "adc"], "voltage": "3.3V" },
+    { "pin": 10, "label": "IO7 / CS", "gpio": "GPIO7", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 11, "label": "IO8 / SDA", "gpio": "GPIO8", "buses": ["i2c", "strapping"], "voltage": "3.3V", "warning": "Strapping pin + RGB LED." },
+    { "pin": 12, "label": "IO9 / BOOT", "gpio": "GPIO9", "buses": ["strapping"], "voltage": "3.3V", "warning": "Hold LOW for download mode." },
+    { "pin": 13, "label": "5V", "gpio": "5V", "buses": ["power"], "voltage": "5V" },
+    { "pin": 14, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" }
+  ],
+  "rightPins": [
+    { "pin": 28, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 27, "label": "IO16 / TX0", "gpio": "GPIO16", "buses": ["uart"], "voltage": "3.3V" },
+    { "pin": 26, "label": "IO17 / RX0", "gpio": "GPIO17", "buses": ["uart"], "voltage": "3.3V" },
+    { "pin": 25, "label": "IO18 / SCL", "gpio": "GPIO18", "buses": ["i2c", "pwm"], "voltage": "3.3V" },
+    { "pin": 24, "label": "IO19 / SDA", "gpio": "GPIO19", "buses": ["i2c", "pwm"], "voltage": "3.3V" },
+    { "pin": 23, "label": "IO20 / PWM", "gpio": "GPIO20", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 22, "label": "IO21 / PWM", "gpio": "GPIO21", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 21, "label": "IO22 / PWM", "gpio": "GPIO22", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 20, "label": "IO23 / PWM", "gpio": "GPIO23", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 19, "label": "IO15 / STRAP", "gpio": "GPIO15", "buses": ["strapping"], "voltage": "3.3V", "warning": "Boot strapping pin." },
+    { "pin": 18, "label": "IO14", "gpio": "GPIO14", "buses": ["gpio"], "voltage": "3.3V" },
+    { "pin": 17, "label": "IO13 / USB+", "gpio": "GPIO13", "buses": ["gpio"], "voltage": "3.3V", "warning": "Native USB D+." },
+    { "pin": 16, "label": "IO12 / USB-", "gpio": "GPIO12", "buses": ["gpio"], "voltage": "3.3V", "warning": "Native USB D-." },
+    { "pin": 15, "label": "IO11 / IO10", "gpio": "GPIO11", "buses": ["pwm"], "voltage": "3.3V" }
+  ]
+}

@@ -3,6 +3,7 @@ pub mod config_cmd;
 pub mod debug_cmd;
 pub mod doctor_cmd;
 pub mod engine_cmd;
+pub mod git_cmd;
 pub mod lib_cmd;
 pub mod lsp_cmd;
 pub mod mpy_cmd;

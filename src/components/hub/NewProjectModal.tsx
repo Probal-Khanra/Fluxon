@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   Cpu,
   FolderOpen,
   Loader2,
+  Search,
   Terminal,
   X,
 } from "lucide-react";
@@ -17,7 +18,8 @@ interface BoardOption {
   id: string;
   label: string;
   mcu: string;
-  defaultFramework?: string;
+  frameworks: string[];
+  defaultFramework: string;
   supportsCpp: boolean;
   supportsMicropython: boolean;
 }
@@ -27,6 +29,7 @@ const BOARD_OPTIONS: BoardOption[] = [
     id: "esp32dev",
     label: "ESP32 DevKit V1",
     mcu: "ESP32 · Xtensa LX6",
+    frameworks: ["arduino", "espidf"],
     defaultFramework: "arduino",
     supportsCpp: true,
     supportsMicropython: true,
@@ -35,6 +38,52 @@ const BOARD_OPTIONS: BoardOption[] = [
     id: "esp32-s3-devkitc-1",
     label: "ESP32-S3 DevKitC-1",
     mcu: "ESP32-S3 · Dual Core",
+    frameworks: ["arduino", "espidf"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
+  },
+  {
+    id: "esp32-c3-devkitm-1",
+    label: "ESP32-C3 SuperMini / DevKitM",
+    mcu: "ESP32-C3 · RISC-V",
+    frameworks: ["arduino", "espidf"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
+  },
+  {
+    id: "esp32-c6-devkitc-1",
+    label: "ESP32-C6 DevKit",
+    mcu: "ESP32-C6 · RISC-V Wi-Fi 6",
+    frameworks: ["arduino", "espidf"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
+  },
+  {
+    id: "seeed_xiao_esp32s3",
+    label: "Seeed Studio XIAO ESP32S3",
+    mcu: "ESP32-S3 · Compact",
+    frameworks: ["arduino", "espidf"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
+  },
+  {
+    id: "seeed_xiao_esp32c3",
+    label: "Seeed Studio XIAO ESP32C3",
+    mcu: "ESP32-C3 · Compact",
+    frameworks: ["arduino", "espidf"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
+  },
+  {
+    id: "arduino_nano_esp32",
+    label: "Arduino Nano ESP32",
+    mcu: "ESP32-S3 · Nano Form",
+    frameworks: ["arduino", "espidf"],
     defaultFramework: "arduino",
     supportsCpp: true,
     supportsMicropython: true,
@@ -43,30 +92,133 @@ const BOARD_OPTIONS: BoardOption[] = [
     id: "pico",
     label: "Raspberry Pi Pico",
     mcu: "RP2040 · Cortex-M0+",
+    frameworks: ["arduino"],
     defaultFramework: "arduino",
     supportsCpp: true,
     supportsMicropython: true,
   },
   {
-    id: "nucleo_f401re",
-    label: "STM32 Nucleo F401RE",
-    mcu: "STM32F401 · Cortex-M4",
-    defaultFramework: "stm32cube",
+    id: "rpipicow",
+    label: "Raspberry Pi Pico W",
+    mcu: "RP2040 · Wi-Fi",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
     supportsCpp: true,
-    supportsMicropython: false,
+    supportsMicropython: true,
+  },
+  {
+    id: "rpipico2w",
+    label: "Raspberry Pi Pico 2 W",
+    mcu: "RP2350 · Cortex-M33 Wi-Fi",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
   },
   {
     id: "uno",
-    label: "Arduino Uno",
+    label: "Arduino Uno R3",
     mcu: "ATmega328P · AVR",
+    frameworks: ["arduino"],
     defaultFramework: "arduino",
     supportsCpp: true,
     supportsMicropython: false,
   },
   {
+    id: "uno_r4_wifi",
+    label: "Arduino Uno R4 WiFi",
+    mcu: "RA4M1 + ESP32-S3",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "megaatmega2560",
+    label: "Arduino Mega 2560",
+    mcu: "ATmega2560 · AVR",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "nanoatmega328",
+    label: "Arduino Nano",
+    mcu: "ATmega328P · AVR",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "giga_r1_m7",
+    label: "Arduino Giga R1 WiFi",
+    mcu: "STM32H747 · Dual Core",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "blackpill_f411ce",
+    label: "WeAct STM32F411 Black Pill",
+    mcu: "STM32F411CE · Cortex-M4",
+    frameworks: ["arduino", "stm32cube"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
+  },
+  {
+    id: "bluepill_f103c8",
+    label: "STM32F103 Blue Pill",
+    mcu: "STM32F103C8 · Cortex-M3",
+    frameworks: ["arduino", "stm32cube"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "nucleo_f401re",
+    label: "STM32 Nucleo-64 (F401RE)",
+    mcu: "STM32F401 · Cortex-M4",
+    frameworks: ["stm32cube", "arduino"],
+    defaultFramework: "stm32cube",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "teensy41",
+    label: "PJRC Teensy 4.1",
+    mcu: "i.MX RT1062 · Cortex-M7",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "adafruit_feather_m4",
+    label: "Adafruit Feather M4 Express",
+    mcu: "SAMD51 · Cortex-M4",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: false,
+  },
+  {
+    id: "bbcmicrobit_v2",
+    label: "BBC micro:bit V2",
+    mcu: "nRF52833 · Cortex-M4",
+    frameworks: ["arduino"],
+    defaultFramework: "arduino",
+    supportsCpp: true,
+    supportsMicropython: true,
+  },
+  {
     id: "esp12e",
-    label: "ESP8266 NodeMCU",
+    label: "ESP8266 NodeMCU v2",
     mcu: "ESP8266 · L106",
+    frameworks: ["arduino"],
     defaultFramework: "arduino",
     supportsCpp: true,
     supportsMicropython: true,
@@ -87,18 +239,36 @@ export function NewProjectModal({
   const [step, setStep] = useState<1 | 2>(1);
   const [kind, setKind] = useState<ProjectKind>("cpp");
   const [board, setBoard] = useState<string>("esp32dev");
+  const [boardSearch, setBoardSearch] = useState<string>("");
   const [customBoard, setCustomBoard] = useState<string>("");
   const [framework, setFramework] = useState<string>("arduino");
+  const [mpyTemplate, setMpyTemplate] = useState<"blink" | "wifi-telemetry">("blink");
   const [name, setName] = useState<string>("blink-firmware");
   const [parentDir, setParentDir] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  const filteredBoards = useMemo(() => {
+    const q = boardSearch.trim().toLowerCase();
+    return BOARD_OPTIONS.filter((b) => {
+      const modeOk = kind === "cpp" ? b.supportsCpp : b.supportsMicropython;
+      if (!modeOk) return false;
+      if (!q) return true;
+      return (
+        b.label.toLowerCase().includes(q) ||
+        b.id.toLowerCase().includes(q) ||
+        b.mcu.toLowerCase().includes(q)
+      );
+    });
+  }, [kind, boardSearch]);
 
-  const filteredBoards = BOARD_OPTIONS.filter((b) =>
-    kind === "cpp" ? b.supportsCpp : b.supportsMicropython
-  );
+  const activeBoardObj = BOARD_OPTIONS.find((b) => b.id === board);
+  const availableFrameworks =
+    customBoard.trim() || !activeBoardObj
+      ? ["arduino", "espidf", "stm32cube"]
+      : activeBoardObj.frameworks;
+
+  if (!isOpen) return null;
 
   const handleSelectMode = (selectedKind: ProjectKind) => {
     setKind(selectedKind);
@@ -151,7 +321,12 @@ export function NewProjectModal({
         parentDir: parentDir.trim(),
         kind,
         board: resolvedBoard,
-        framework: kind === "cpp" ? framework : "micropython",
+        framework:
+          kind === "cpp"
+            ? framework
+            : mpyTemplate === "wifi-telemetry"
+            ? "micropython-wifi"
+            : "micropython",
       });
       onCreated(project);
       onClose();
@@ -253,9 +428,21 @@ export function NewProjectModal({
             <div className="space-y-4">
               {/* Board Grid */}
               <div>
-                <label className="block text-xs font-mono uppercase tracking-wider text-fluxon-muted mb-2">
-                  Target Board
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <label className="block text-xs font-mono uppercase tracking-wider text-fluxon-muted">
+                    Target Board ({filteredBoards.length})
+                  </label>
+                  <div className="relative w-48">
+                    <Search className="w-3 h-3 text-fluxon-dim absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={boardSearch}
+                      onChange={(e) => setBoardSearch(e.target.value)}
+                      placeholder="Filter boards..."
+                      className="w-full pl-7 pr-2 py-1 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent"
+                    />
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
                   {filteredBoards.map((option) => {
                     const selected =
@@ -300,7 +487,7 @@ export function NewProjectModal({
                     className="w-full px-3 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent"
                   />
                 </div>
-                {kind === "cpp" && (
+                {kind === "cpp" ? (
                   <div>
                     <label className="block text-xs font-mono text-fluxon-muted mb-1">
                       Framework
@@ -310,9 +497,35 @@ export function NewProjectModal({
                       onChange={(e) => setFramework(e.target.value)}
                       className="w-full px-3 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent"
                     >
-                      <option value="arduino">arduino</option>
-                      <option value="espidf">espidf</option>
-                      <option value="stm32cube">stm32cube (HAL)</option>
+                      {availableFrameworks.map((fw) => (
+                        <option key={fw} value={fw}>
+                          {fw === "stm32cube"
+                            ? "stm32cube (HAL)"
+                            : fw === "espidf"
+                            ? "espidf (ESP-IDF)"
+                            : "arduino"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-mono text-fluxon-muted mb-1">
+                      Starter Template
+                    </label>
+                    <select
+                      value={mpyTemplate}
+                      onChange={(e) =>
+                        setMpyTemplate(
+                          e.target.value === "wifi-telemetry"
+                            ? "wifi-telemetry"
+                            : "blink"
+                        )
+                      }
+                      className="w-full px-3 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent"
+                    >
+                      <option value="blink">Blink Starter</option>
+                      <option value="wifi-telemetry">Wi-Fi + Telemetry Starter</option>
                     </select>
                   </div>
                 )}

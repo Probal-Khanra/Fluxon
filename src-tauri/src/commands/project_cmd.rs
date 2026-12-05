@@ -356,15 +356,10 @@ pub async fn create_project(
 
             let main_cpp = src_dir.join("main.cpp");
             if !main_cpp.exists() {
-                let is_hal = request
-                    .framework
-                    .as_deref()
-                    .map(|f| {
-                        f.eq_ignore_ascii_case("stm32cube") || f.eq_ignore_ascii_case("espidf")
-                    })
-                    .unwrap_or(false);
-
-                let starter = if is_hal {
+                let fw = request.framework.as_deref().unwrap_or("arduino");
+                let starter = if fw.eq_ignore_ascii_case("espidf") {
+                    "#include <stdio.h>\n#include \"freertos/FreeRTOS.h\"\n#include \"freertos/task.h\"\n\nextern \"C\" void app_main(void) {\n    printf(\"Fluxon ESP-IDF ready\\n\");\n    while (1) {\n        vTaskDelay(pdMS_TO_TICKS(1000));\n    }\n}\n"
+                } else if fw.eq_ignore_ascii_case("stm32cube") {
                     "#include <stdint.h>\n\nint main(void) {\n    while (1) {\n    }\n    return 0;\n}\n"
                 } else {
                     "#include <Arduino.h>\n\nvoid setup() {\n    Serial.begin(115200);\n    Serial.println(\"Fluxon ready\");\n}\n\nvoid loop() {\n    delay(1000);\n}\n"
@@ -377,7 +372,17 @@ pub async fn create_project(
         }
         ProjectKind::Micropython => {
             let boot_py = "# boot.py -- run on boot-up\n";
-            let main_py = "import time\n\nprint(\"Fluxon MicroPython ready\")\n\nwhile True:\n    time.sleep(1)\n";
+            let is_wifi = request
+                .framework
+                .as_deref()
+                .map(|f| f.eq_ignore_ascii_case("micropython-wifi"))
+                .unwrap_or(false);
+
+            let main_py = if is_wifi {
+                "import json\nimport time\nimport network\n\nSSID = \"YOUR_WIFI_SSID\"\nPASSWORD = \"YOUR_WIFI_PASSWORD\"\n\nwlan = network.WLAN(network.STA_IF)\nwlan.active(True)\nif not wlan.isconnected():\n    wlan.connect(SSID, PASSWORD)\n\ntick = 0\nwhile True:\n    tick += 1\n    rssi = wlan.status(\"rssi\") if wlan.isconnected() else -100\n    print(json.dumps({\"tick\": tick, \"rssi\": rssi}))\n    time.sleep(1)\n"
+            } else {
+                "import time\n\nprint(\"Fluxon MicroPython ready\")\n\nwhile True:\n    time.sleep(1)\n"
+            };
 
             std::fs::write(project_dir.join("boot.py"), boot_py).map_err(|e| {
                 FluxonError::io("commands::project_cmd", "Failed to write boot.py", e)

@@ -3,6 +3,7 @@ import {
   ArrowDownUp,
   HardDrive,
   Loader2,
+  Pin,
   RefreshCw,
   Search,
 } from "lucide-react";
@@ -16,16 +17,47 @@ function formatBytes(bytes: number): string {
   return `${bytes} B`;
 }
 
+function formatDelta(delta: number): string {
+  const sign = delta > 0 ? "+" : "-";
+  return `${sign}${formatBytes(Math.abs(delta))}`;
+}
+
 export function MemoryMapPanel() {
   const projectPath = useProjectStore((s) => s.projectPath);
   const projectMode = useProjectStore((s) => s.projectMode);
 
   const [analysis, setAnalysis] = useState<MemoryAnalysis | null>(null);
+  const [baseline, setBaseline] = useState<MemoryAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<"size" | "name">("size");
   const [sortAsc, setSortAsc] = useState(false);
+
+  const baselineKey = projectPath ? `fluxon:mem-baseline:${projectPath}` : null;
+
+  useEffect(() => {
+    if (!baselineKey) {
+      setBaseline(null);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(baselineKey);
+      setBaseline(raw ? (JSON.parse(raw) as MemoryAnalysis) : null);
+    } catch {
+      setBaseline(null);
+    }
+  }, [baselineKey]);
+
+  const pinBaseline = (target: MemoryAnalysis | null) => {
+    if (!target || !baselineKey) return;
+    setBaseline(target);
+    try {
+      localStorage.setItem(baselineKey, JSON.stringify(target));
+    } catch {
+      // ignore storage quota
+    }
+  };
 
   const runAnalysis = async () => {
     if (!projectPath || projectMode !== "cpp") return;
@@ -34,6 +66,9 @@ export function MemoryMapPanel() {
     try {
       const data = await tauriApi.debug.analyzeMemory(projectPath);
       setAnalysis(data);
+      if (baselineKey && !localStorage.getItem(baselineKey)) {
+        pinBaseline(data);
+      }
     } catch (err) {
       setError(formatTauriError(err));
     } finally {
@@ -92,15 +127,27 @@ export function MemoryMapPanel() {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={runAnalysis}
-          disabled={loading || projectMode !== "cpp"}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border disabled:opacity-50 border border-fluxon-border text-[11px] font-mono text-fluxon-text"
-        >
-          <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => pinBaseline(analysis)}
+            disabled={!analysis}
+            title="Pin current build as Size Diff baseline"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border disabled:opacity-50 border border-fluxon-border text-[11px] font-mono text-fluxon-muted hover:text-fluxon-text"
+          >
+            <Pin className="w-3 h-3" />
+            <span>Pin Baseline</span>
+          </button>
+          <button
+            type="button"
+            onClick={runAnalysis}
+            disabled={loading || projectMode !== "cpp"}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border disabled:opacity-50 border border-fluxon-border text-[11px] font-mono text-fluxon-text"
+          >
+            <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Body */}
@@ -129,6 +176,17 @@ export function MemoryMapPanel() {
                     {formatBytes(analysis.flashUsed)} /{" "}
                     {formatBytes(analysis.flashMax)} (
                     {analysis.flashPercent.toFixed(1)}%)
+                    {baseline && analysis.flashUsed !== baseline.flashUsed && (
+                      <span
+                        className={`ml-1.5 ${
+                          analysis.flashUsed > baseline.flashUsed
+                            ? "text-fluxon-error"
+                            : "text-fluxon-success"
+                        }`}
+                      >
+                        ({formatDelta(analysis.flashUsed - baseline.flashUsed)})
+                      </span>
+                    )}
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-fluxon-surface border border-fluxon-border overflow-hidden">
@@ -152,6 +210,17 @@ export function MemoryMapPanel() {
                     {formatBytes(analysis.ramUsed)} /{" "}
                     {formatBytes(analysis.ramMax)} (
                     {analysis.ramPercent.toFixed(1)}%)
+                    {baseline && analysis.ramUsed !== baseline.ramUsed && (
+                      <span
+                        className={`ml-1.5 ${
+                          analysis.ramUsed > baseline.ramUsed
+                            ? "text-fluxon-error"
+                            : "text-fluxon-success"
+                        }`}
+                      >
+                        ({formatDelta(analysis.ramUsed - baseline.ramUsed)})
+                      </span>
+                    )}
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-fluxon-surface border border-fluxon-border overflow-hidden">
@@ -233,6 +302,22 @@ export function MemoryMapPanel() {
                       </div>
                       <div className="col-span-3 text-right text-fluxon-muted tabular-nums">
                         {formatBytes(sym.sizeBytes)}
+                        {(() => {
+                          const prev = baseline?.symbols.find(
+                            (b) => b.name === sym.name && b.section === sym.section
+                          );
+                          if (!prev || prev.sizeBytes === sym.sizeBytes) return null;
+                          const delta = sym.sizeBytes - prev.sizeBytes;
+                          return (
+                            <span
+                              className={`ml-1 text-[10px] ${
+                                delta > 0 ? "text-fluxon-error" : "text-fluxon-success"
+                              }`}
+                            >
+                              {formatDelta(delta)}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   ))

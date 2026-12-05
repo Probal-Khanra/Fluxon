@@ -1,0 +1,34 @@
+{
+  "id": "arduino-uno-r4-wifi",
+  "name": "Arduino Uno R4 WiFi",
+  "mcu": "Renesas RA4M1 + ESP32-S3",
+  "logicVoltage": "5V",
+  "leftPins": [
+    { "pin": 1, "label": "IOREF (5V)", "gpio": "IOREF", "buses": ["power"], "voltage": "5V" },
+    { "pin": 2, "label": "RESET", "gpio": "RESET", "buses": ["strapping"], "voltage": "5V" },
+    { "pin": 3, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 4, "label": "5V", "gpio": "5V", "buses": ["power"], "voltage": "5V" },
+    { "pin": 5, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 6, "label": "VIN", "gpio": "VIN", "buses": ["power"], "voltage": "6-24V" },
+    { "pin": 7, "label": "A0 / DAC", "gpio": "P014", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 8, "label": "A1 / OPAMP", "gpio": "P000", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 9, "label": "A2 / OPAMP", "gpio": "P001", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 10, "label": "A3", "gpio": "P002", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 11, "label": "A4 / SDA", "gpio": "P101", "buses": ["i2c", "adc"], "voltage": "5V" },
+    { "pin": 12, "label": "A5 / SCL", "gpio": "P100", "buses": ["i2c", "adc"], "voltage": "5V" }
+  ],
+  "rightPins": [
+    { "pin": 24, "label": "D0 / RX", "gpio": "P301", "buses": ["uart"], "voltage": "5V" },
+    { "pin": 23, "label": "D1 / TX", "gpio": "P302", "buses": ["uart"], "voltage": "5V" },
+    { "pin": 22, "label": "D2", "gpio": "P105", "buses": ["gpio"], "voltage": "5V" },
+    { "pin": 21, "label": "D3 / PWM", "gpio": "P104", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 20, "label": "D4 / CANRX", "gpio": "P103", "buses": ["gpio"], "voltage": "5V" },
+    { "pin": 19, "label": "D5 / CANTX", "gpio": "P102", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 18, "label": "D6 / PWM", "gpio": "P106", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 17, "label": "D7", "gpio": "P107", "buses": ["gpio"], "voltage": "5V" },
+    { "pin": 16, "label": "D8", "gpio": "P304", "buses": ["gpio"], "voltage": "5V" },
+    { "pin": 15, "label": "D9 / PWM", "gpio": "P303", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 14, "label": "D10 / CS", "gpio": "P112", "buses": ["spi", "pwm"], "voltage": "5V" },
+    { "pin": 13, "label": "D11 / MOSI", "gpio": "P109", "buses": ["spi", "pwm"], "voltage": "5V" }
+  ]
+}

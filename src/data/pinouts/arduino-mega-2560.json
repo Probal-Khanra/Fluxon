@@ -1,0 +1,38 @@
+{
+  "id": "arduino-mega-2560",
+  "name": "Arduino Mega 2560",
+  "mcu": "ATmega2560",
+  "logicVoltage": "5V",
+  "leftPins": [
+    { "pin": 1, "label": "5V", "gpio": "5V", "buses": ["power"], "voltage": "5V" },
+    { "pin": 2, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 3, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 4, "label": "VIN", "gpio": "VIN", "buses": ["power"], "voltage": "7-12V" },
+    { "pin": 5, "label": "A0", "gpio": "PF0", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 6, "label": "A1", "gpio": "PF1", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 7, "label": "A2", "gpio": "PF2", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 8, "label": "A3", "gpio": "PF3", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 9, "label": "A4", "gpio": "PF4", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 10, "label": "A5", "gpio": "PF5", "buses": ["adc"], "voltage": "5V" },
+    { "pin": 11, "label": "D20 / SDA", "gpio": "PD1", "buses": ["i2c", "uart"], "voltage": "5V" },
+    { "pin": 12, "label": "D21 / SCL", "gpio": "PD0", "buses": ["i2c", "uart"], "voltage": "5V" },
+    { "pin": 13, "label": "D18 / TX1", "gpio": "PD3", "buses": ["uart"], "voltage": "5V" },
+    { "pin": 14, "label": "D19 / RX1", "gpio": "PD2", "buses": ["uart"], "voltage": "5V" }
+  ],
+  "rightPins": [
+    { "pin": 28, "label": "D0 / RX0", "gpio": "PE0", "buses": ["uart"], "voltage": "5V" },
+    { "pin": 27, "label": "D1 / TX0", "gpio": "PE1", "buses": ["uart"], "voltage": "5V" },
+    { "pin": 26, "label": "D2 / PWM", "gpio": "PE4", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 25, "label": "D3 / PWM", "gpio": "PE5", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 24, "label": "D4 / PWM", "gpio": "PG5", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 23, "label": "D5 / PWM", "gpio": "PE3", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 22, "label": "D6 / PWM", "gpio": "PH3", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 21, "label": "D7 / PWM", "gpio": "PH4", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 20, "label": "D13 / LED", "gpio": "PB7", "buses": ["pwm"], "voltage": "5V" },
+    { "pin": 19, "label": "D50 / MISO", "gpio": "PB3", "buses": ["spi"], "voltage": "5V" },
+    { "pin": 18, "label": "D51 / MOSI", "gpio": "PB2", "buses": ["spi"], "voltage": "5V" },
+    { "pin": 17, "label": "D52 / SCK", "gpio": "PB1", "buses": ["spi"], "voltage": "5V" },
+    { "pin": 16, "label": "D53 / SS", "gpio": "PB0", "buses": ["spi"], "voltage": "5V" },
+    { "pin": 15, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" }
+  ]
+}

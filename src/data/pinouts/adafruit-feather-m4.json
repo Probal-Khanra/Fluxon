@@ -1,0 +1,37 @@
+{
+  "id": "adafruit-feather-m4",
+  "name": "Adafruit Feather M4 Express",
+  "mcu": "ATSAMD51J19 (Cortex-M4)",
+  "logicVoltage": "3.3V",
+  "leftPins": [
+    { "pin": 1, "label": "RST", "gpio": "RESET", "buses": ["strapping"], "voltage": "3.3V" },
+    { "pin": 2, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 3, "label": "AREF", "gpio": "AREF", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 4, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 5, "label": "A0 / DAC0", "gpio": "PA02", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 6, "label": "A1 / DAC1", "gpio": "PA05", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 7, "label": "A2", "gpio": "PB08", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 8, "label": "A3", "gpio": "PB09", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 9, "label": "A4", "gpio": "PA04", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 10, "label": "A5", "gpio": "PA06", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 11, "label": "SCK", "gpio": "PA17", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 12, "label": "MOSI", "gpio": "PB23", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 13, "label": "MISO", "gpio": "PB22", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 14, "label": "D0 / RX", "gpio": "PB17", "buses": ["uart"], "voltage": "3.3V" },
+    { "pin": 15, "label": "D1 / TX", "gpio": "PB16", "buses": ["uart"], "voltage": "3.3V" }
+  ],
+  "rightPins": [
+    { "pin": 28, "label": "VBAT", "gpio": "VBAT", "buses": ["power"], "voltage": "3.7-4.2V" },
+    { "pin": 27, "label": "EN", "gpio": "EN", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 26, "label": "VBUS (5V)", "gpio": "VBUS", "buses": ["power"], "voltage": "5V" },
+    { "pin": 25, "label": "D13 / LED", "gpio": "PA23", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 24, "label": "D12 / PWM", "gpio": "PA22", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 23, "label": "D11 / PWM", "gpio": "PA21", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 22, "label": "D10 / PWM", "gpio": "PA20", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 21, "label": "D9 / PWM", "gpio": "PA19", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 20, "label": "D6 / PWM", "gpio": "PA18", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 19, "label": "D5 / PWM", "gpio": "PA16", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 18, "label": "D21 / SCL", "gpio": "PA13", "buses": ["i2c"], "voltage": "3.3V" },
+    { "pin": 17, "label": "D20 / SDA", "gpio": "PA12", "buses": ["i2c"], "voltage": "3.3V" }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "arduino-nano-esp32",
+  "name": "Arduino Nano ESP32",
+  "mcu": "ESP32-S3 (u-blox NORA-W106)",
+  "logicVoltage": "3.3V",
+  "leftPins": [
+    { "pin": 1, "label": "D13 / SCK", "gpio": "GPIO48", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 2, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 3, "label": "B0 (BOOT0)", "gpio": "GPIO46", "buses": ["strapping"], "voltage": "3.3V", "warning": "Boot mode pin." },
+    { "pin": 4, "label": "A0 / D17", "gpio": "GPIO1", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 5, "label": "A1 / D18", "gpio": "GPIO2", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 6, "label": "A2 / D19", "gpio": "GPIO3", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 7, "label": "A3 / D20", "gpio": "GPIO4", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 8, "label": "A4 / SDA", "gpio": "GPIO11", "buses": ["i2c", "adc"], "voltage": "3.3V" },
+    { "pin": 9, "label": "A5 / SCL", "gpio": "GPIO12", "buses": ["i2c", "adc"], "voltage": "3.3V" },
+    { "pin": 10, "label": "A6 / D23", "gpio": "GPIO13", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 11, "label": "A7 / D24", "gpio": "GPIO14", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 12, "label": "VBUS (5V)", "gpio": "VBUS", "buses": ["power"], "voltage": "5V" },
+    { "pin": 13, "label": "RST", "gpio": "CHIP_PU", "buses": ["strapping"], "voltage": "3.3V" },
+    { "pin": 14, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 15, "label": "VIN", "gpio": "VIN", "buses": ["power"], "voltage": "6-21V" }
+  ],
+  "rightPins": [
+    { "pin": 30, "label": "D12 / MISO", "gpio": "GPIO47", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 29, "label": "D11 / MOSI", "gpio": "GPIO38", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 28, "label": "D10 / CS", "gpio": "GPIO21", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 27, "label": "D9 / PWM", "gpio": "GPIO18", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 26, "label": "D8 / PWM", "gpio": "GPIO17", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 25, "label": "D7 / PWM", "gpio": "GPIO10", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 24, "label": "D6 / PWM", "gpio": "GPIO9", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 23, "label": "D5 / PWM", "gpio": "GPIO8", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 22, "label": "D4 / PWM", "gpio": "GPIO7", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 21, "label": "D3 / PWM", "gpio": "GPIO6", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 20, "label": "D2 / PWM", "gpio": "GPIO5", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 19, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 18, "label": "RST", "gpio": "CHIP_PU", "buses": ["strapping"], "voltage": "3.3V" },
+    { "pin": 17, "label": "D0 / RX0", "gpio": "GPIO44", "buses": ["uart"], "voltage": "3.3V" },
+    { "pin": 16, "label": "D1 / TX0", "gpio": "GPIO43", "buses": ["uart"], "voltage": "3.3V" }
+  ]
+}

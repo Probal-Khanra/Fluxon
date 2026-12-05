@@ -377,7 +377,10 @@ export function StartScreen() {
                       role="button"
                       tabIndex={0}
                       title={project.path}
-                      onClick={() => handleOpenRecent(project.path)}
+                      onClick={() => {
+                        if (window.getSelection()?.toString().trim()) return;
+                        void handleOpenRecent(project.path);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
@@ -391,14 +394,14 @@ export function StartScreen() {
                           {project.pinned && (
                             <Pin className="w-3 h-3 text-fluxon-accent shrink-0" />
                           )}
-                          <span className="text-sm font-medium text-fluxon-text group-hover:text-white truncate">
+                          <span className="text-sm font-medium text-fluxon-text group-hover:text-white truncate select-text cursor-text">
                             {project.name}
                           </span>
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-fluxon-bg border border-fluxon-border text-fluxon-muted shrink-0">
                             {formatBadge(project)}
                           </span>
                         </div>
-                        <p className="text-xs font-mono text-fluxon-dim truncate mt-1">
+                        <p className="text-xs font-mono text-fluxon-dim truncate mt-1 select-text cursor-text">
                           {formatDisplayPath(project.path, project.name)}
                         </p>
                       </div>

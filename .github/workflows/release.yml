@@ -141,3 +141,66 @@ jobs:
           if [ -s SHA256SUMS-linux.txt ]; then
             gh release upload "$TAG" SHA256SUMS-linux.txt --clobber
           fi
+
+  release-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Rust stable + universal macOS targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Ensure universal uv macOS sidecar binaries are present
+        run: |
+          mkdir -p src-tauri/binaries
+          for TRIPLE in aarch64-apple-darwin x86_64-apple-darwin; do
+            UV_TARGET="src-tauri/binaries/uv-${TRIPLE}"
+            if [ ! -f "$UV_TARGET" ]; then
+              mkdir -p "/tmp/uv-${TRIPLE}"
+              curl -fsSL "https://github.com/astral-sh/uv/releases/latest/download/uv-${TRIPLE}.tar.gz" -o "/tmp/uv-${TRIPLE}.tar.gz"
+              tar -xzf "/tmp/uv-${TRIPLE}.tar.gz" -C "/tmp/uv-${TRIPLE}"
+              find "/tmp/uv-${TRIPLE}" -type f -name "uv" -exec cp {} "$UV_TARGET" \;
+              chmod +x "$UV_TARGET"
+            fi
+          done
+
+      - name: Build and publish Universal macOS Tauri release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Fluxon v__VERSION__"
+          releaseBody: "See the assets to download and install this version of Fluxon."
+          releaseDraft: false
+          prerelease: false
+          args: --target universal-apple-darwin
+
+      - name: Generate and upload macOS SHA256SUMS-macos.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          find src-tauri/target/universal-apple-darwin/release/bundle -type f \( -name "*.dmg" -o -name "*.tar.gz" \) -exec shasum -a 256 {} + | sed 's|.*/||' > SHA256SUMS-macos.txt
+          if [ -s SHA256SUMS-macos.txt ]; then
+            gh release upload "$TAG" SHA256SUMS-macos.txt --clobber
+          fi

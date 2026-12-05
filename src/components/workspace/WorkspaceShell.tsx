@@ -54,6 +54,16 @@ const FilesystemPanel = lazy(() =>
     default: m.FilesystemPanel,
   }))
 );
+const PlatformManagerPanel = lazy(() =>
+  import("@/components/tools/PlatformManagerPanel").then((m) => ({
+    default: m.PlatformManagerPanel,
+  }))
+);
+const GitPanel = lazy(() =>
+  import("@/components/tools/GitPanel").then((m) => ({
+    default: m.GitPanel,
+  }))
+);
 
 function LazyPanel({ children }: { children: React.ReactNode }) {
   return (
@@ -113,6 +123,16 @@ const components: Record<string, React.FunctionComponent<IDockviewPanelProps>> =
       <FilesystemPanel />
     </LazyPanel>
   ),
+  platformManager: () => (
+    <LazyPanel>
+      <PlatformManagerPanel />
+    </LazyPanel>
+  ),
+  gitPanel: () => (
+    <LazyPanel>
+      <GitPanel />
+    </LazyPanel>
+  ),
 };
 
 const TOOL_PANEL_META: Record<
@@ -167,6 +187,18 @@ const TOOL_PANEL_META: Record<
     title: "Filesystem (LittleFS)",
     shortTitle: "LittleFS",
   },
+  platforms: {
+    id: "tool-platforms",
+    component: "platformManager",
+    title: "Platform / Core Manager",
+    shortTitle: "Platforms",
+  },
+  git: {
+    id: "tool-git",
+    component: "gitPanel",
+    title: "Git & Diff Viewer",
+    shortTitle: "Git",
+  },
 };
 
 function renderRightDockTool(tool: Exclude<WorkspaceToolId, "code">) {
@@ -187,6 +219,10 @@ function renderRightDockTool(tool: Exclude<WorkspaceToolId, "code">) {
       return <MemoryMapPanel />;
     case "filesystem":
       return <FilesystemPanel />;
+    case "platforms":
+      return <PlatformManagerPanel />;
+    case "git":
+      return <GitPanel />;
   }
 }
 
@@ -472,9 +508,10 @@ export function WorkspaceShell() {
                     <div
                       key={toolId}
                       onClick={() => setRightDockActiveTool(toolId)}
-                      onAuxClick={(e) => {
+                      onMouseDown={(e) => {
                         if (e.button === 1) {
                           e.preventDefault();
+                          e.stopPropagation();
                           closeRightDockTool(toolId);
                         }
                       }}

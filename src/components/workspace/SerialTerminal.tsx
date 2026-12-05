@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Columns2,
   HelpCircle,
   Pencil,
   Play,
@@ -138,6 +139,16 @@ export function SerialTerminal() {
   const [newMacroCmd, setNewMacroCmd] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
 
+  // Dual Serial Monitor (Port 2) state
+  const [dualMode, setDualMode] = useState(false);
+  const [ports2, setPorts2] = useState<string[]>([]);
+  const [port2, setPort2] = useState("");
+  const [baud2, setBaud2] = useState(115200);
+  const [connected2, setConnected2] = useState(false);
+  const [inputText2, setInputText2] = useState("");
+  const serial2ContainerRef = useRef<HTMLDivElement>(null);
+  const serial2TermRef = useRef<{ term: XTerm; fit: FitAddon } | null>(null);
+
   useEffect(() => {
     const onOpenGuide = () => setGuideOpen(true);
     window.addEventListener("fluxon:open-serial-guide", onOpenGuide);
@@ -155,6 +166,46 @@ export function SerialTerminal() {
   logFileRef.current = logFileName;
   const projectPathRef = useRef(projectPath);
   projectPathRef.current = projectPath;
+
+  // Initialize Secondary Serial Monitor xterm instance when Dual mode is enabled
+  useEffect(() => {
+    if (!dualMode || !serial2ContainerRef.current) return;
+    const inst = createTerminalInstance();
+    serial2TermRef.current = inst;
+    inst.term.open(serial2ContainerRef.current);
+    inst.fit.fit();
+
+    let unlisten: (() => void) | null = null;
+    let mounted = true;
+    tauriApi.serial
+      .onDataSecondary((ev) => {
+        if (!mounted) return;
+        const text = hexModeRef.current ? `${toHexString(ev.data)} ` : ev.data;
+        inst.term.write(showTimestampsRef.current ? `${formatTimestamp()}${text}` : text);
+      })
+      .then((fn) => {
+        if (mounted) unlisten = fn;
+        else fn();
+      })
+      .catch(() => {});
+
+    const observer = new ResizeObserver(() => {
+      try {
+        inst.fit.fit();
+      } catch {
+        // ignore resize before layout settles
+      }
+    });
+    observer.observe(serial2ContainerRef.current);
+
+    return () => {
+      mounted = false;
+      if (unlisten) unlisten();
+      observer.disconnect();
+      inst.term.dispose();
+      serial2TermRef.current = null;
+    };
+  }, [dualMode]);
 
   // Initialize Build Output & Serial Monitor xterm instances
   useEffect(() => {
@@ -750,6 +801,36 @@ export function SerialTerminal() {
 
           <button
             type="button"
+            onClick={() => {
+              const next = !dualMode;
+              setDualMode(next);
+              if (next) {
+                tauriApi.serial
+                  .listPorts()
+                  .then((list) => {
+                    const names = list.map((p) => p.portName);
+                    setPorts2(names);
+                    if (!port2) {
+                      const other = names.find((n) => n !== selectedPort) ?? names[0] ?? "";
+                      setPort2(other);
+                    }
+                  })
+                  .catch(() => {});
+              }
+            }}
+            title="Toggle Dual Serial Monitor (Side-by-Side COM ports)"
+            className={`px-1.5 py-0.5 rounded text-[10px] font-mono inline-flex items-center gap-1 transition-colors ${
+              dualMode
+                ? "bg-fluxon-elevated text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <Columns2 className="w-3 h-3" />
+            <span>Dual</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setGuideOpen((g) => !g)}
             title="Serial Monitor & Quick-Send Macros Guide"
             className={`p-1 rounded transition-colors ${
@@ -782,11 +863,123 @@ export function SerialTerminal() {
           }`}
         />
         <div
-          ref={serialContainerRef}
           className={`h-full w-full ${
-            terminalTab === "serial" ? "block" : "hidden"
+            terminalTab === "serial"
+              ? dualMode
+                ? "grid grid-cols-2 gap-1.5"
+                : "block"
+              : "hidden"
           }`}
-        />
+        >
+          <div ref={serialContainerRef} className="h-full w-full min-w-0" />
+          {dualMode && (
+            <div className="h-full w-full min-w-0 flex flex-col border-l border-fluxon-border pl-1.5">
+              <div className="h-7 px-1.5 bg-fluxon-surface/70 border-b border-fluxon-border flex items-center gap-1 shrink-0">
+                <select
+                  value={port2}
+                  onChange={(e) => setPort2(e.target.value)}
+                  disabled={connected2}
+                  className="bg-fluxon-bg border border-fluxon-border rounded px-1.5 py-0.5 text-[10px] font-mono text-fluxon-text max-w-[110px]"
+                >
+                  <option value="">Port 2...</option>
+                  {ports2.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={baud2}
+                  onChange={(e) => setBaud2(Number(e.target.value))}
+                  disabled={connected2}
+                  className="bg-fluxon-bg border border-fluxon-border rounded px-1 py-0.5 text-[10px] font-mono text-fluxon-text"
+                >
+                  {BAUD_RATES.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setSerialError(null);
+                    if (connected2) {
+                      try {
+                        await tauriApi.serial.closeSecondary();
+                        setConnected2(false);
+                      } catch (err) {
+                        setSerialError(formatTauriError(err));
+                      }
+                      return;
+                    }
+                    if (!port2) {
+                      setSerialError("Select a secondary COM port.");
+                      return;
+                    }
+                    try {
+                      await tauriApi.serial.openSecondary(port2, baud2);
+                      setConnected2(true);
+                      serial2TermRef.current?.term.writeln(
+                        `\x1b[32m[Fluxon Port 2] Connected to ${port2} @ ${baud2}.\x1b[0m`
+                      );
+                    } catch (err) {
+                      setConnected2(false);
+                      setSerialError(formatTauriError(err));
+                    }
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                    connected2
+                      ? "bg-fluxon-accent/20 text-fluxon-accent"
+                      : "bg-fluxon-accent text-fluxon-bg"
+                  }`}
+                >
+                  {connected2 ? "Disconnect" : "Connect"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => serial2TermRef.current?.term.clear()}
+                  title="Clear Port 2 output"
+                  className="ml-auto p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              </div>
+              <div ref={serial2ContainerRef} className="flex-1 min-h-0 w-full" />
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!connected2 || !inputText2) return;
+                  try {
+                    await tauriApi.serial.sendSecondary(
+                      `${inputText2}${LINE_ENDING_MAP[lineEnding]}`
+                    );
+                    setInputText2("");
+                  } catch (err) {
+                    setSerialError(formatTauriError(err));
+                  }
+                }}
+                className="h-7 px-1.5 bg-fluxon-surface border-t border-fluxon-border flex items-center gap-1 shrink-0"
+              >
+                <input
+                  type="text"
+                  value={inputText2}
+                  onChange={(e) => setInputText2(e.target.value)}
+                  disabled={!connected2}
+                  placeholder={connected2 ? "Send to Port 2..." : "Port 2 disconnected"}
+                  className="flex-1 bg-transparent text-[11px] font-mono text-fluxon-text focus:outline-none disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={!connected2 || !inputText2}
+                  className="px-1.5 py-0.5 rounded bg-fluxon-elevated text-[10px] font-mono text-fluxon-text disabled:opacity-40"
+                >
+                  Send
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
         {terminalTab === "plotter" && (
           <div className="h-full w-full overflow-hidden">
             <Suspense

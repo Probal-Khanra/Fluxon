@@ -1,0 +1,20 @@
+pkgbase = fluxon-bin
+	pkgdesc = Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython
+	pkgver = 1.5.0
+	pkgrel = 1
+	url = https://github.com/Probal-Khanra/Fluxon
+	arch = x86_64
+	license = MIT
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = libayatana-appindicator
+	depends = openssl
+	depends = systemd-libs
+	provides = fluxon
+	conflicts = fluxon
+	options = !strip
+	options = !emptydirs
+	source_x86_64 = https://github.com/Probal-Khanra/Fluxon/releases/download/v1.5.0/Fluxon_1.5.0_amd64.deb
+	sha256sums_x86_64 = SKIP
+
+pkgname = fluxon-bin

@@ -204,3 +204,131 @@ pub async fn upload_filesystem(
         }
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PioPlatformInfo {
+    pub name: String,
+    pub title: String,
+    pub version: String,
+}
+
+#[tauri::command]
+pub async fn list_pio_platforms(
+    state: State<'_, AppState>,
+) -> Result<Vec<PioPlatformInfo>, FluxonError> {
+    let pio_bin = state.env_binary_path("pio");
+    if !pio_bin.exists() {
+        return Ok(Vec::new());
+    }
+
+    let mut cmd = tokio::process::Command::new(&pio_bin);
+    cmd.args(["platform", "list", "--json-output"]);
+    crate::os::apply_no_window_tokio(&mut cmd);
+
+    let output = cmd.output().await.map_err(|e| {
+        FluxonError::io("commands::pio_cmd", "Failed to run pio platform list", e)
+    })?;
+
+    if !output.status.success() {
+        return Ok(Vec::new());
+    }
+
+    let raw = String::from_utf8_lossy(&output.stdout);
+    let parsed: Vec<serde_json::Value> = serde_json::from_str(&raw).unwrap_or_default();
+
+    let mut platforms = Vec::new();
+    for item in parsed {
+        let name = item
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let title = item
+            .get("title")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&name)
+            .to_string();
+        let version = item
+            .get("version")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        platforms.push(PioPlatformInfo {
+            name,
+            title,
+            version,
+        });
+    }
+    Ok(platforms)
+}
+
+#[tauri::command]
+pub async fn install_pio_platform(
+    platform: String,
+    state: State<'_, AppState>,
+) -> Result<bool, FluxonError> {
+    let pio_bin = state.env_binary_path("pio");
+    if !pio_bin.exists() {
+        return Err(FluxonError::new(
+            "ENGINE_NOT_INSTALLED",
+            "commands::pio_cmd",
+            "PlatformIO is not installed yet.",
+        ));
+    }
+    let clean = platform.trim();
+    if clean.is_empty() {
+        return Err(FluxonError::new(
+            "INVALID_INPUT",
+            "commands::pio_cmd",
+            "Platform name cannot be empty.",
+        ));
+    }
+
+    let mut cmd = tokio::process::Command::new(&pio_bin);
+    cmd.args(["pkg", "install", "-g", "-p", clean]);
+    crate::os::apply_no_window_tokio(&mut cmd);
+
+    let output = cmd.output().await.map_err(|e| {
+        FluxonError::io("commands::pio_cmd", "Failed to install PlatformIO platform", e)
+    })?;
+
+    if !output.status.success() {
+        let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(
+            FluxonError::new(
+                "PIO_PLATFORM_INSTALL_FAILED",
+                "commands::pio_cmd",
+                format!("Failed to install platform '{clean}'"),
+            )
+            .with_details(detail),
+        );
+    }
+
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn update_pio_platforms(state: State<'_, AppState>) -> Result<bool, FluxonError> {
+    let pio_bin = state.env_binary_path("pio");
+    if !pio_bin.exists() {
+        return Err(FluxonError::new(
+            "ENGINE_NOT_INSTALLED",
+            "commands::pio_cmd",
+            "PlatformIO is not installed yet.",
+        ));
+    }
+
+    let mut cmd = tokio::process::Command::new(&pio_bin);
+    cmd.args(["pkg", "update", "-g"]);
+    crate::os::apply_no_window_tokio(&mut cmd);
+
+    let output = cmd.output().await.map_err(|e| {
+        FluxonError::io("commands::pio_cmd", "Failed to update PlatformIO platforms", e)
+    })?;
+
+    Ok(output.status.success())
+}

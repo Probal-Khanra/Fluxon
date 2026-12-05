@@ -6,12 +6,12 @@
 
 **Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython — built with Rust & Tauri v2.**
 
-[![Release](https://img.shields.io/badge/release-v1.3.0-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
+[![Release](https://img.shields.io/badge/release-v1.5.0-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20Linux%20(deb%20%2F%20AppImage%20%2F%20rpm)-181b22?style=flat-square&labelColor=0c0d10)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%20(Universal)%20%C2%B7%20Linux%20(deb%20%2F%20AppImage%20%2F%20rpm)-181b22?style=flat-square&labelColor=0c0d10)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
 [![Stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2-181b22?style=flat-square&labelColor=0c0d10)](#build-from-source--project-architecture)
 
-[Download](#download--installation-guide) · [Quick Start](#quick-start-in-60-seconds) · [Features](#complete-feature-showcase) · [Why Fluxon?](#why-fluxon) · [Serial Monitor Guide](#serial-monitor--quick-send-macros-guide) · [Build from Source](#build-from-source--project-architecture)
+[Download](#download--installation-guide) · [Quick Start](#quick-start-in-60-seconds) · [User & Tool Guide](docs/USER_GUIDE.md) · [Features](#complete-feature-showcase) · [Why Fluxon?](#why-fluxon) · [Serial Monitor Guide](#serial-monitor--quick-send-macros-guide) · [Roadmap](ROADMAP.md) · [Build from Source](#build-from-source--project-architecture)
 
 <br />
 
@@ -54,28 +54,28 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
       <sub>Instant startup, zero Electron bloat, and a dedicated <strong>Lite Mode</strong> that suspends heavy background services on low-end laptops.</sub>
     </td>
     <td width="50%" valign="top">
-      <strong>Zero-Config <code>uv</code> Toolchain</strong><br />
-      <sub>Isolated Python 3.12, PlatformIO Core, <code>mpremote</code>, and live <code>clangd</code> C++ IntelliSense with zero global <code>PATH</code> conflicts.</sub>
+      <strong>22 Boards, Examples &amp; Sensor Generator</strong><br />
+      <sub>Searchable wizard for ESP32/S3/C3/C6, RP2040/RP2350, STM32, Teensy, Uno R4 &amp; micro:bit V2, plus 10 built-in Examples and a 12-module Sensor Code Generator.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Interactive Pinouts &amp; Visual Board Builder</strong><br />
-      <sub>Pan/zoom board diagrams, bus filters, and a GUI custom board creator (<code>~/.fluxon/custom-boards.json</code>) with live SVG preview.</sub>
+      <strong>Interactive Pinouts &amp; Conflict Checker</strong><br />
+      <sub>18 built-in zoomable board diagrams + Visual Custom Board Builder, plus automated Pin Conflict &amp; Boot Strapping Hazard scanning.</sub>
     </td>
     <td width="50%" valign="top">
-      <strong>Wireless OTA &amp; LittleFS Uploader</strong><br />
-      <sub>Auto-discovers <code>_arduino._tcp.local</code> mDNS targets in the Port Selector plus 1-click <code>data/</code> filesystem <code>buildfs</code> / <code>uploadfs</code>.</sub>
+      <strong>Wireless OTA, LittleFS &amp; Multi-Board Flash</strong><br />
+      <sub>mDNS <code>_arduino._tcp.local</code> OTA discovery, 1-click <code>data/</code> LittleFS upload, and concurrent Multi-Board Synced Flashing across 2+ COM ports.</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Serial Monitor, Macros &amp; Live Plotter</strong><br />
-      <sub>Timestamps, ASCII/HEX view, live <code>.log</code> capture, DTR/RTS reset pulses, Quick-Send Macros, and multi-channel real-time graphing.</sub>
+      <strong>Dual Serial Monitor &amp; Live Plotter</strong><br />
+      <sub>Side-by-side Dual COM port monitoring, timestamps, ASCII/HEX, <code>.log</code> capture, Quick-Send Macros, and multi-channel real-time graphing.</sub>
     </td>
     <td width="50%" valign="top">
-      <strong>Hardware Diagnostics Suite</strong><br />
-      <sub>ESP32 Crash Backtrace Decoder, ELF Flash/RAM Memory Map Analyzer, Hardware Calculators, and USB-UART Connection Doctor.</sub>
+      <strong>Git &amp; Diff, Size Diff &amp; Diagnostics</strong><br />
+      <sub>Built-in Git panel with side-by-side Monaco DiffEditor, ELF Flash/RAM Firmware Size Diff, ESP32 Crash Decoder, Platform Manager, and Eye-Friendly Light/Dark Themes.</sub>
     </td>
   </tr>
 </table>
@@ -123,8 +123,15 @@ Download the latest standalone Windows `.exe` (NSIS) or `.msi` installer from **
 To verify your download against the `SHA256SUMS.txt` file attached to each release:
 
 ```powershell
-certutil -hashfile Fluxon_1.3.0_x64-setup.exe SHA256
+certutil -hashfile Fluxon_1.5.0_x64-setup.exe SHA256
 ```
+
+### macOS Installation (Universal Apple Silicon + Intel)
+
+Download the universal `.dmg` (`Fluxon_1.5.0_universal.dmg`) from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)** (checksums in `SHA256SUMS-macos.txt`). Drag **Fluxon.app** into **Applications**.
+
+> [!NOTE]
+> **macOS Gatekeeper:** Because Fluxon is an open-source release without a paid Apple Developer ID signature yet, run `xattr -cr /Applications/Fluxon.app` in Terminal if macOS warns on first launch.
 
 ### Linux Installation
 

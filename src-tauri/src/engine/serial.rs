@@ -11,6 +11,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 pub const SERIAL_DATA_EVENT: &str = "serial-data";
+pub const SERIAL_DATA_SECONDARY_EVENT: &str = "serial-data-2";
 pub const SERIAL_RECONNECT_EVENT: &str = "serial-reconnect-request";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,14 +27,15 @@ pub struct SerialReconnectEvent {
     pub baud_rate: u32,
 }
 
-pub fn open_serial(
+fn open_serial_slot(
     app: &AppHandle,
     state: &AppState,
+    slot: &std::sync::Mutex<Option<SerialHandle>>,
+    event_name: &'static str,
     port_name: String,
     baud_rate: u32,
 ) -> Result<(), FluxonError> {
-    // Close any existing connection first
-    let _ = close_serial(state);
+    let _ = close_serial_slot(slot);
 
     let port = serialport::new(&port_name, baud_rate)
         .timeout(Duration::from_millis(50))
@@ -59,11 +61,9 @@ pub fn open_serial(
     let stop_signal = Arc::new(AtomicBool::new(false));
     let thread_stop = Arc::clone(&stop_signal);
     let app_handle = app.clone();
-    let port_label = port_name.clone();
 
     {
-        let mut guard = state
-            .serial
+        let mut guard = slot
             .lock()
             .map_err(|e| FluxonError::lock("engine::serial", e))?;
         *guard = Some(SerialHandle {
@@ -80,21 +80,89 @@ pub fn open_serial(
             match reader_port.read(&mut buf) {
                 Ok(n) if n > 0 => {
                     let text = String::from_utf8_lossy(&buf[..n]).to_string();
-                    let _ = app_handle.emit(SERIAL_DATA_EVENT, SerialDataEvent { data: text });
+                    let _ = app_handle.emit(event_name, SerialDataEvent { data: text });
                 }
                 Ok(_) => {}
                 Err(ref e) if e.kind() == std::io::ErrorKind::TimedOut => continue,
                 Err(_) => break,
             }
         }
-        let _ = port_label;
     });
 
     logger::log_info(
         &state.app_data_dir,
         "engine::serial",
-        &format!("Opened serial port {port_name} @ {baud_rate} baud"),
+        &format!("Opened serial port {port_name} @ {baud_rate} baud ({event_name})"),
     );
+    Ok(())
+}
+
+fn close_serial_slot(
+    slot: &std::sync::Mutex<Option<SerialHandle>>,
+) -> Result<Option<(String, u32)>, FluxonError> {
+    let mut guard = slot
+        .lock()
+        .map_err(|e| FluxonError::lock("engine::serial", e))?;
+    if let Some(handle) = guard.take() {
+        handle.stop_signal.store(true, Ordering::Relaxed);
+        return Ok(Some((handle.port_name, handle.baud_rate)));
+    }
+    Ok(None)
+}
+
+pub fn open_serial(
+    app: &AppHandle,
+    state: &AppState,
+    port_name: String,
+    baud_rate: u32,
+) -> Result<(), FluxonError> {
+    open_serial_slot(
+        app,
+        state,
+        &state.serial,
+        SERIAL_DATA_EVENT,
+        port_name,
+        baud_rate,
+    )
+}
+
+pub fn open_serial_secondary(
+    app: &AppHandle,
+    state: &AppState,
+    port_name: String,
+    baud_rate: u32,
+) -> Result<(), FluxonError> {
+    open_serial_slot(
+        app,
+        state,
+        &state.serial_secondary,
+        SERIAL_DATA_SECONDARY_EVENT,
+        port_name,
+        baud_rate,
+    )
+}
+
+pub fn close_serial_secondary(state: &AppState) -> Result<Option<(String, u32)>, FluxonError> {
+    close_serial_slot(&state.serial_secondary)
+}
+
+pub fn send_serial_secondary(state: &AppState, data: &str) -> Result<(), FluxonError> {
+    let mut guard = state
+        .serial_secondary
+        .lock()
+        .map_err(|e| FluxonError::lock("engine::serial", e))?;
+    let handle = guard.as_mut().ok_or_else(|| {
+        FluxonError::new(
+            "SERIAL_NOT_CONNECTED",
+            "engine::serial",
+            "Secondary serial monitor is not connected.",
+        )
+    })?;
+    handle
+        .port
+        .write_all(data.as_bytes())
+        .map_err(|e| FluxonError::io("engine::serial", "Failed to write to secondary serial port", e))?;
+    let _ = handle.port.flush();
     Ok(())
 }
 

@@ -55,6 +55,15 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     "themes"
   );
   const [downloadingFont, setDownloadingFont] = useState<string | null>(null);
+  const [toolbarMode, setToolbarMode] = useState<"ribbon" | "classic">(() => {
+    try {
+      return localStorage.getItem("fluxon:toolbar-mode") === "classic"
+        ? "classic"
+        : "ribbon";
+    } catch {
+      return "ribbon";
+    }
+  });
   const [customThemeName, setCustomThemeName] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -755,6 +764,41 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
           {tab === "dev" && (
             <div className="space-y-3">
+              <div className="p-4 rounded bg-fluxon-bg border border-fluxon-border flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-xs font-semibold text-fluxon-text">
+                    Top Toolbar Style
+                  </div>
+                  <p className="text-xs text-fluxon-muted mt-0.5">
+                    Switch between the compact Fusion-style{" "}
+                    <span className="font-mono text-fluxon-text">Ribbon</span>{" "}
+                    and the traditional{" "}
+                    <span className="font-mono text-fluxon-text">Classic</span>{" "}
+                    menu bar.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = toolbarMode === "ribbon" ? "classic" : "ribbon";
+                    setToolbarMode(next);
+                    try {
+                      localStorage.setItem("fluxon:toolbar-mode", next);
+                    } catch {
+                      // ignore
+                    }
+                    window.dispatchEvent(
+                      new CustomEvent("fluxon:toolbar-mode-changed", {
+                        detail: next,
+                      })
+                    );
+                  }}
+                  className="px-3 py-1.5 rounded text-xs font-mono border bg-fluxon-elevated border-fluxon-border text-fluxon-text hover:border-fluxon-accent transition-colors shrink-0 uppercase"
+                >
+                  {toolbarMode}
+                </button>
+              </div>
+
               <div className="p-4 rounded bg-fluxon-bg border border-fluxon-border flex items-center justify-between gap-4">
                 <div>
                   <div className="text-xs font-semibold text-fluxon-text">

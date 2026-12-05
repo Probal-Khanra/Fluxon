@@ -7,8 +7,13 @@ import { UpdateNotification } from "@/components/common/UpdateNotification";
 import { StartScreen } from "@/components/hub/StartScreen";
 import { AboutModal } from "@/components/tools/AboutModal";
 import { ConnectionDoctorModal } from "@/components/tools/ConnectionDoctorModal";
+import { DocsModal } from "@/components/tools/DocsModal";
+import { ExamplesModal } from "@/components/tools/ExamplesModal";
 import { HardwareCalcPanel } from "@/components/tools/HardwareCalcPanel";
+import { MultiFlashModal } from "@/components/tools/MultiFlashModal";
+import { PinConflictModal } from "@/components/tools/PinConflictModal";
 import { PinoutViewerPanel } from "@/components/tools/PinoutViewerPanel";
+import { SensorWizardModal } from "@/components/tools/SensorWizardModal";
 import { SettingsModal } from "@/components/tools/SettingsModal";
 import { SnapshotModal } from "@/components/tools/SnapshotModal";
 import { SnippetModal } from "@/components/tools/SnippetModal";
@@ -144,6 +149,26 @@ export default function App() {
       />
       <SnippetModal
         isOpen={activeModal === "snippets"}
+        onClose={closeModal}
+      />
+      <ExamplesModal
+        isOpen={activeModal === "examples"}
+        onClose={closeModal}
+      />
+      <PinConflictModal
+        isOpen={activeModal === "pinConflicts"}
+        onClose={closeModal}
+      />
+      <SensorWizardModal
+        isOpen={activeModal === "sensors"}
+        onClose={closeModal}
+      />
+      <DocsModal
+        isOpen={activeModal === "docs"}
+        onClose={closeModal}
+      />
+      <MultiFlashModal
+        isOpen={activeModal === "multiFlash"}
         onClose={closeModal}
       />
       <SnapshotModal

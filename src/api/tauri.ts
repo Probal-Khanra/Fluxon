@@ -15,12 +15,16 @@ import type {
   FileNode,
   FilesystemInfo,
   FluxonError,
+  GitDiffResult,
+  GitRepoStatus,
   InstalledLibraryGroup,
   LibrarySearchResult,
   MemoryAnalysis,
   MpyFileEntry,
+  MultiFlashResult,
   OtaDevice,
   PioConfig,
+  PioPlatformInfo,
   ProjectSummary,
   SerialDataEvent,
   SerialPortInfo,
@@ -124,6 +128,16 @@ export const tauriApi = {
         port,
         environment: environment || null,
       }),
+    flashMulti: (
+      projectPath: string,
+      ports: string[],
+      environment?: string | null
+    ) =>
+      invoke<MultiFlashResult[]>("flash_multi_ports", {
+        projectPath,
+        ports,
+        environment: environment || null,
+      }),
     onOutput: (handler: (event: BuildOutputEvent) => void): Promise<UnlistenFn> =>
       listen<BuildOutputEvent>("build-output", (event) => handler(event.payload)),
     onFinished: (
@@ -140,6 +154,11 @@ export const tauriApi = {
       invoke<void>("open_serial", { port, baud }),
     close: () => invoke<void>("close_serial"),
     send: (data: string) => invoke<void>("send_serial", { data }),
+    openSecondary: (port: string, baud: number) =>
+      invoke<void>("open_serial_secondary", { port, baud }),
+    closeSecondary: () => invoke<void>("close_serial_secondary"),
+    sendSecondary: (data: string) =>
+      invoke<void>("send_serial_secondary", { data }),
     setDtrRts: (dtr: boolean, rts: boolean) =>
       invoke<void>("set_dtr_rts", { dtr, rts }),
     hardReset: () => invoke<void>("hard_reset_board"),
@@ -147,6 +166,10 @@ export const tauriApi = {
       invoke<void>("append_serial_log", { projectPath, fileName, content }),
     onData: (handler: (event: SerialDataEvent) => void): Promise<UnlistenFn> =>
       listen<SerialDataEvent>("serial-data", (event) => handler(event.payload)),
+    onDataSecondary: (
+      handler: (event: SerialDataEvent) => void
+    ): Promise<UnlistenFn> =>
+      listen<SerialDataEvent>("serial-data-2", (event) => handler(event.payload)),
     onReconnectRequest: (
       handler: (event: SerialReconnectEvent) => void
     ): Promise<UnlistenFn> =>
@@ -184,6 +207,30 @@ export const tauriApi = {
       invoke<InstalledLibraryGroup[]>("list_installed_libraries_grouped", {
         projectPath,
       }),
+  },
+
+  platforms: {
+    list: () => invoke<PioPlatformInfo[]>("list_pio_platforms"),
+    install: (platform: string) =>
+      invoke<boolean>("install_pio_platform", { platform }),
+    updateAll: () => invoke<boolean>("update_pio_platforms"),
+  },
+
+  git: {
+    status: (projectPath: string) =>
+      invoke<GitRepoStatus>("git_status", { projectPath }),
+    diffFile: (projectPath: string, filePath: string, staged: boolean) =>
+      invoke<GitDiffResult>("git_diff_file", { projectPath, filePath, staged }),
+    stage: (projectPath: string, paths: string[]) =>
+      invoke<void>("git_stage", { projectPath, paths }),
+    unstage: (projectPath: string, paths: string[]) =>
+      invoke<void>("git_unstage", { projectPath, paths }),
+    commit: (projectPath: string, message: string) =>
+      invoke<string>("git_commit", { projectPath, message }),
+    push: (projectPath: string) =>
+      invoke<string>("git_push", { projectPath }),
+    init: (projectPath: string) =>
+      invoke<void>("git_init", { projectPath }),
   },
 
   mpy: {

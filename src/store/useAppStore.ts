@@ -26,7 +26,12 @@ export type ActiveToolModal =
   | "settings"
   | "snippets"
   | "snapshots"
-  | "about";
+  | "about"
+  | "examples"
+  | "pinConflicts"
+  | "sensors"
+  | "docs"
+  | "multiFlash";
 
 export type WorkspaceToolId =
   | "code"
@@ -37,7 +42,9 @@ export type WorkspaceToolId =
   | "plotter"
   | "crash"
   | "memory"
-  | "filesystem";
+  | "filesystem"
+  | "platforms"
+  | "git";
 
 interface AppState {
   // Navigation & layout

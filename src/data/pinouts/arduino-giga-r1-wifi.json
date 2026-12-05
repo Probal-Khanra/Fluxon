@@ -1,0 +1,34 @@
+{
+  "id": "arduino-giga-r1-wifi",
+  "name": "Arduino Giga R1 WiFi",
+  "mcu": "STM32H747XI (M7+M4)",
+  "logicVoltage": "3.3V (Not 5V tolerant!)",
+  "leftPins": [
+    { "pin": 1, "label": "3V3", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 2, "label": "5V", "gpio": "5V", "buses": ["power"], "voltage": "5V" },
+    { "pin": 3, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 4, "label": "VIN", "gpio": "VIN", "buses": ["power"], "voltage": "6-24V" },
+    { "pin": 5, "label": "A0", "gpio": "PC4", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 6, "label": "A1", "gpio": "PC5", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 7, "label": "A2", "gpio": "PB0", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 8, "label": "A3", "gpio": "PB1", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 9, "label": "A4", "gpio": "PC3", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 10, "label": "A5", "gpio": "PC2", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 11, "label": "D20 / SDA", "gpio": "PB11", "buses": ["i2c"], "voltage": "3.3V" },
+    { "pin": 12, "label": "D21 / SCL", "gpio": "PH4", "buses": ["i2c"], "voltage": "3.3V" }
+  ],
+  "rightPins": [
+    { "pin": 24, "label": "D0 / RX0", "gpio": "PA10", "buses": ["uart"], "voltage": "3.3V" },
+    { "pin": 23, "label": "D1 / TX0", "gpio": "PA9", "buses": ["uart"], "voltage": "3.3V" },
+    { "pin": 22, "label": "D2 / PWM", "gpio": "PA3", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 21, "label": "D3 / PWM", "gpio": "PA2", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 20, "label": "D8 / PWM", "gpio": "PB8", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 19, "label": "D9 / PWM", "gpio": "PB9", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 18, "label": "D10 / CS", "gpio": "PK1", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 17, "label": "D11 / MOSI", "gpio": "PJ10", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 16, "label": "D12 / MISO", "gpio": "PJ11", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 15, "label": "D13 / SCK", "gpio": "PH6", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 14, "label": "DAC0 (A12)", "gpio": "PA4", "buses": ["adc"], "voltage": "3.3V" },
+    { "pin": 13, "label": "DAC1 (A13)", "gpio": "PA5", "buses": ["adc"], "voltage": "3.3V" }
+  ]
+}

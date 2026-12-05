@@ -14,13 +14,24 @@ import {
   PinoutBuilderModal,
   type BuilderBoardPinout,
 } from "@/components/tools/PinoutBuilderModal";
+import adafruitFeatherM4 from "@/data/pinouts/adafruit-feather-m4.json";
+import arduinoGigaR1 from "@/data/pinouts/arduino-giga-r1-wifi.json";
+import arduinoMega from "@/data/pinouts/arduino-mega-2560.json";
+import arduinoNanoEsp32 from "@/data/pinouts/arduino-nano-esp32.json";
 import arduinoUno from "@/data/pinouts/arduino-uno.json";
+import arduinoUnoR4Wifi from "@/data/pinouts/arduino-uno-r4-wifi.json";
+import bbcMicrobitV2 from "@/data/pinouts/bbc-microbit-v2.json";
 import esp32C3 from "@/data/pinouts/esp32-c3-supermini.json";
+import esp32C6 from "@/data/pinouts/esp32-c6-devkit.json";
 import esp32Devkit38 from "@/data/pinouts/esp32-devkit-38pin.json";
 import esp32Devkit from "@/data/pinouts/esp32-devkit-v1.json";
 import esp32S3 from "@/data/pinouts/esp32-s3-devkitc.json";
+import picoPinout from "@/data/pinouts/raspberry-pi-pico.json";
+import stm32Blackpill from "@/data/pinouts/stm32-blackpill-f411.json";
 import stm32Bluepill from "@/data/pinouts/stm32-bluepill.json";
+import teensy41 from "@/data/pinouts/teensy-41.json";
 import xiaoEsp32c3 from "@/data/pinouts/xiao-esp32c3.json";
+import xiaoEsp32s3 from "@/data/pinouts/xiao-esp32s3.json";
 
 type BusFilter =
   | "all"
@@ -55,10 +66,21 @@ const BUILTIN_BOARDS: BoardPinout[] = [
   esp32Devkit as BoardPinout,
   esp32Devkit38 as BoardPinout,
   esp32S3 as BoardPinout,
+  esp32C6 as BoardPinout,
   esp32C3 as BoardPinout,
+  xiaoEsp32s3 as BoardPinout,
   xiaoEsp32c3 as BoardPinout,
+  arduinoNanoEsp32 as BoardPinout,
+  picoPinout as BoardPinout,
+  stm32Blackpill as BoardPinout,
   stm32Bluepill as BoardPinout,
+  teensy41 as BoardPinout,
+  adafruitFeatherM4 as BoardPinout,
   arduinoUno as BoardPinout,
+  arduinoUnoR4Wifi as BoardPinout,
+  arduinoMega as BoardPinout,
+  arduinoGigaR1 as BoardPinout,
+  bbcMicrobitV2 as BoardPinout,
 ];
 
 const BUS_FILTERS: Array<{ id: BusFilter; label: string; color: string }> = [

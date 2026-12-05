@@ -1,0 +1,38 @@
+{
+  "id": "teensy-41",
+  "name": "PJRC Teensy 4.1",
+  "mcu": "i.MX RT1062 (Cortex-M7 600MHz)",
+  "logicVoltage": "3.3V (Not 5V tolerant!)",
+  "leftPins": [
+    { "pin": 1, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 2, "label": "D0 / RX1", "gpio": "AD_B0_03", "buses": ["uart", "pwm"], "voltage": "3.3V" },
+    { "pin": 3, "label": "D1 / TX1", "gpio": "AD_B0_02", "buses": ["uart", "pwm"], "voltage": "3.3V" },
+    { "pin": 4, "label": "D2 / PWM", "gpio": "EMC_04", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 5, "label": "D3 / PWM", "gpio": "EMC_05", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 6, "label": "D4 / PWM", "gpio": "EMC_06", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 7, "label": "D5 / PWM", "gpio": "EMC_08", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 8, "label": "D6 / PWM", "gpio": "B0_10", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 9, "label": "D7 / RX2", "gpio": "B1_01", "buses": ["uart", "pwm"], "voltage": "3.3V" },
+    { "pin": 10, "label": "D8 / TX2", "gpio": "B1_00", "buses": ["uart", "pwm"], "voltage": "3.3V" },
+    { "pin": 11, "label": "D9 / PWM", "gpio": "B0_11", "buses": ["pwm"], "voltage": "3.3V" },
+    { "pin": 12, "label": "D10 / CS0", "gpio": "B0_00", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 13, "label": "D11 / MOSI", "gpio": "B0_02", "buses": ["spi", "pwm"], "voltage": "3.3V" },
+    { "pin": 14, "label": "D12 / MISO", "gpio": "B0_01", "buses": ["spi", "pwm"], "voltage": "3.3V" }
+  ],
+  "rightPins": [
+    { "pin": 28, "label": "VIN (5V)", "gpio": "VIN", "buses": ["power"], "voltage": "3.6-5.5V" },
+    { "pin": 27, "label": "GND", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 26, "label": "3V3 (250mA)", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 25, "label": "D23 / A9", "gpio": "AD_B1_09", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 24, "label": "D22 / A8", "gpio": "AD_B1_08", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 23, "label": "D21 / RX5", "gpio": "AD_B1_11", "buses": ["uart", "adc"], "voltage": "3.3V" },
+    { "pin": 22, "label": "D20 / TX5", "gpio": "AD_B1_10", "buses": ["uart", "adc"], "voltage": "3.3V" },
+    { "pin": 21, "label": "D19 / SCL0", "gpio": "AD_B1_00", "buses": ["i2c", "adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 20, "label": "D18 / SDA0", "gpio": "AD_B1_01", "buses": ["i2c", "adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 19, "label": "D17 / SDA1", "gpio": "AD_B1_06", "buses": ["i2c", "adc"], "voltage": "3.3V" },
+    { "pin": 18, "label": "D16 / SCL1", "gpio": "AD_B1_07", "buses": ["i2c", "adc"], "voltage": "3.3V" },
+    { "pin": 17, "label": "D15 / A1", "gpio": "AD_B1_03", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 16, "label": "D14 / A0", "gpio": "AD_B1_02", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 15, "label": "D13 / SCK", "gpio": "B0_03", "buses": ["spi", "pwm"], "voltage": "3.3V", "warning": "On-board orange LED." }
+  ]
+}

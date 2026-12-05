@@ -236,6 +236,12 @@ export interface OtaDevice {
   board: string | null;
 }
 
+export interface PioPlatformInfo {
+  name: string;
+  title: string;
+  version: string;
+}
+
 export interface MpyFileEntry {
   name: string;
   size: number | null;
@@ -264,4 +270,28 @@ export interface DoctorPortInfo {
 export interface ConnectionDoctorReport {
   checks: DoctorCheckItem[];
   ports: DoctorPortInfo[];
+}
+
+export interface MultiFlashResult {
+  port: string;
+  success: boolean;
+  error?: string | null;
+}
+
+export interface GitFileStatus {
+  path: string;
+  status: string;
+  staged: boolean;
+}
+
+export interface GitRepoStatus {
+  isRepo: boolean;
+  branch: string;
+  files: GitFileStatus[];
+}
+
+export interface GitDiffResult {
+  path: string;
+  original: string;
+  modified: string;
 }

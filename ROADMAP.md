@@ -1,36 +1,70 @@
-# Fluxon — Master Product & Engineering Roadmap
+# Fluxon Development Roadmap & Live Status
 
-**Tagline:** *Zero-bloat embedded development. C++ and MicroPython, unified.*
-**Vision:** A lightweight, hardware-first, AI-debuggable native desktop IDE for embedded systems (ESP32, STM32, Arduino) built on Tauri v2 + Rust + React + PlatformIO Core, designed to feel like precision test equipment rather than a bloated web editor.
+> Permanent tracker for shipped features, local uncommitted work, and upcoming milestones.
 
-## 1. Locked Tech Stack & Core Principles
-- **Shell & Backend:** Tauri v2 (Rust), `thiserror` structured errors (`FluxonError`), structured file logging (`app_data_dir()/logs/fluxon.log`), one-click Markdown diagnostic reports.
-- **Frontend:** React + TypeScript + Tailwind CSS + Zustand + Lucide SVG icons (strictly NO emojis anywhere in the UI).
-- **Workspace:** `dockview` (Fixed & Dockable modes), Monaco Editor, `xterm.js` + `@xterm/addon-fit`.
-- **Toolchain Engine:** Bundled `uv` sidecar bootstrapping an isolated Python 3.12 venv (`app_data_dir()/fluxon-env/`) containing PlatformIO Core (`pio`), `mpremote`, and `esptool`.
-- **Engineering Rules:**
-  - Windows-first, cross-platform ready (`PathBuf`, `#[cfg(target_os = "windows")]` with `CREATE_NO_WINDOW` on all subprocesses).
-  - Strict IPC boundary: all Tauri `invoke()` and `listen()` calls live in `src/api/tauri.ts`.
-  - Strict design tokens: all colors/fonts live in `src/styles/tokens.css` (`JetBrains Mono` for code/readouts).
-  - Serial port handoff: Rust `AppState` owns the active serial handle; flashing or `mpremote` automatically releases the port, waits 250ms, runs, and reconnects.
-  - Mock Hardware Mode (`mock_hardware` in `AppState`): allows testing UI/telemetry/crash tools without a physical board plugged in.
+---
 
-## 2. Completed Milestones (Current State)
-- **Milestone 1 (Foundation & Hub):** `uv` sidecar bootstrapper, Start Screen, Recent Projects, 1-click `.ino` importer, live COM port detection, `EngineStatusBar`.
-- **Hardening Pass:** `FluxonError`, rotating file logs, Copy AI Debug Report button, React `ErrorBoundary`, `tokens.css`, `settings.json`, `ARCHITECTURE.md`.
-- **Milestone 2 (Core Workspace):** `dockview` shell (Fixed/Dockable toggle), Monaco multi-file tabs, Auto-Save on Compile/Flash, `xterm.js` Build Output + Serial Monitor (DTR/RTS toggles, Hard Reset, auto-handoff), per-project `.fluxon/workspace.json`.
-- **Milestone 3 (Daily Driver Core):** Visual `platformio.ini` editor (Platform Source switcher, LDF mode, Clean Build Cache), In-App Library Manager (PlatformIO Registry v3 API + GitHub URLs), MicroPython `mpremote` workflow + On-Board Files, Board Connection Doctor (`os/drivers_win.rs`).
-- **Milestone 4 & UX Upgrade:** Global Command Palette (`Ctrl+K`), Interactive Board Pinout Viewer + Extensible Custom Pinouts (`app_data_dir()/pinouts/`), Hardware Quick-Calc Drawer, In-App Appearance/Theme/Font Store (zero-sideload), Affinity-style two-tier Top Bar, Dockable `dockview` tool panels.
-- **Milestone 5 (Pro Suite):** Live Serial Telemetry Plotter (Canvas multi-channel + Mock simulator), One-Click ESP32 Crash Decoder (`addr2line` + Monaco jump-to-line), ELF Flash & RAM Memory Map (`pio run -t size` + `nm` top symbols).
-- **Milestone 6 (Embedded IntelliSense):** `clangd` LSP stdio bridge (`compile_commands.json` + autocomplete, hover, go-to-definition, diagnostics) and offline MicroPython embedded stubs.
-- **Milestone 7 (Lite Mode & v1.0.0 Release Packaging):** `React.lazy` panel code-splitting, `liteMode` for low-end PCs (disables `clangd`, Monaco visual effects, and CSS blur/transitions), optimized `[profile.release]` (`lto`, `strip`, `opt-level = "s"`), release context-menu/reload guards, and Windows NSIS (`.exe`) + MSI (`.msi`) installer bundling with `uv` sidecar.
+## Release Status Overview
 
-## 3. Future Roadmap (Post-v1.0.0 — Do NOT Build Until Requested)
-- **ESP32 Partition & Filesystem Manager:** Visual partition table editor + LittleFS / SPIFFS image builder and uploader.
-- **Built-in IoT Test Bench:** Dockable MQTT, WebSocket, and HTTP client for testing ESP32/IoT nodes directly inside Fluxon.
-- **One-Click ESP32 OTA Flasher:** mDNS device discovery + wireless `.bin` firmware upload.
-- **Offline Datasheet & Schematic PDF Vault:** Local per-project or global PDF viewer for keeping MCU/sensor datasheets docked next to code.
-- **Hardware Debugging:** OpenOCD + GDB integration (breakpoints, register/variable inspection) for ST-Link and ESP32 USB-JTAG.
-- **UI Polish Pass:** Frameless custom native titlebar integration, micro-animations, and layout refinements after all core features stabilize.
-- **Cross-Platform Expansion:** Linux (`udev` rules / `dialout` group checks in `os/drivers_linux.rs`) and macOS (`os/drivers_macos.rs`) + target-triple `uv` sidecar bundling.
-- **Packaging & Distribution:** Standalone Windows `.msi` / `.exe` installer (`npm run tauri build`), app signing, and Tauri auto-updater.
+| Milestone | Status | Target / Notes |
+| :--- | :--- | :--- |
+| **v1.0.0 — Core IDE & Pro Suite** | ![Shipped](https://img.shields.io/badge/status-shipped-22c55e?style=flat-square) | Windows `.exe` / `.msi`, `uv` toolchain, Monaco + `clangd`, Serial Monitor & Plotter, In-App Updater |
+| **v1.1.0 — Workspace & Ergonomics** | ![Shipped](https://img.shields.io/badge/status-shipped-22c55e?style=flat-square) | Half-screen responsive layout, Resizable Right Tool Dock, Pinout Zoom/Pan, Concurrent Library Manager |
+| **v1.2.0 — Hardware Power-Ups** | ![Shipped](https://img.shields.io/badge/status-shipped-22c55e?style=flat-square) | Visual Custom Board Builder GUI, LittleFS/SPIFFS Uploader, Wireless OTA (mDNS), `SHA256SUMS` |
+| **v1.3.0 — Cross-Distro Linux** | ![Shipped](https://img.shields.io/badge/status-shipped-22c55e?style=flat-square) | `.deb`, `.rpm`, `.AppImage`, Wayland/NVIDIA guard, Linux `dialout`/`uucp` doctor, AUR `PKGBUILD` |
+| **v1.5.0 — Pro Workbench, macOS & Tools** | ![Shipped](https://img.shields.io/badge/status-shipped-22c55e?style=flat-square) | 22 Boards, 18 Pinouts, Universal macOS `.dmg`, Examples, Sensor Gen, Conflict Checker, Dual Serial, Git & Diff, Size Diff, Multi-Flash, 2-Tab Ribbon & Faded Light Themes |
+
+---
+
+## Shipped in v1.5.0
+
+- [x] **22 Searchable Boards in New Project Wizard** (`src/components/hub/NewProjectModal.tsx`)
+  - Added ESP32-C6, Seeed XIAO ESP32S3, Arduino Nano ESP32, Raspberry Pi Pico W, Pico 2 W (`RP2350`), Arduino Uno R4 WiFi, Mega 2560, Nano, Giga R1 WiFi, WeAct STM32F411 Black Pill, STM32F103 Blue Pill, Teensy 4.1, Adafruit Feather M4 Express, and BBC micro:bit V2.
+- [x] **Framework & MicroPython Starter Templates** (`src-tauri/src/commands/project_cmd.rs`)
+  - Per-board valid framework filtering (`arduino`, `espidf`, `stm32cube`).
+  - Tailored starters: ESP-IDF `app_main`, STM32Cube `main`, Arduino `setup`/`loop`, and MicroPython `Blink` vs `Wi-Fi + JSON Telemetry`.
+- [x] **11 New Interactive Pinout Diagrams** (`src/data/pinouts/` & `src/components/tools/PinoutViewerPanel.tsx`)
+  - `raspberry-pi-pico.json`, `stm32-blackpill-f411.json`, `esp32-c6-devkit.json`, `arduino-mega-2560.json`, `teensy-41.json`, `arduino-uno-r4-wifi.json`, `arduino-giga-r1-wifi.json`, `arduino-nano-esp32.json`, `adafruit-feather-m4.json`, `xiao-esp32s3.json`, `bbc-microbit-v2.json`.
+- [x] **Universal macOS (`.dmg`) Release Pipeline** (`.github/workflows/release.yml` & `src-tauri/tauri.conf.json`)
+  - Added `macos-latest` CI job building `--target universal-apple-darwin` with `uv-aarch64-apple-darwin` & `uv-x86_64-apple-darwin` sidecars and `SHA256SUMS-macos.txt`.
+- [x] **Built-in Examples Browser** (`src/data/examples.ts` & `src/components/tools/ExamplesModal.tsx`)
+  - 10 curated C++ & MicroPython examples (Blink, I2C Scanner, PWM Fade, ESP32 Wi-Fi WebServer, ESP-NOW, Deep Sleep, BLE Beacon, MicroPython Blink/I2C/Wi-Fi) accessible via `File > Examples...` and `Ctrl+K`.
+- [x] **Platform / Core Manager** (`src-tauri/src/commands/pio_cmd.rs` & `src/components/tools/PlatformManagerPanel.tsx`)
+  - List, install, and update PlatformIO MCU platforms (`espressif32`, `ststm32`, `raspberrypi`, `atmelavr`, `teensy`, `nordicnrf52`, `atmelsam`, `renesas-ra`) in the Right Tool Dock.
+- [x] **Pin Conflict & Boot Hazard Checker** (`src/services/pinConflictChecker.ts` & `src/components/tools/PinConflictModal.tsx`)
+  - Scans C++/MicroPython files against the active board pinout JSON to flag pin collisions, strapping/boot hazards, and input-only `OUTPUT` errors with clickable Monaco jumps.
+- [x] **Dual Serial Monitor (Side-by-Side)** (`src-tauri/src/engine/serial.rs` & `src/components/workspace/SerialTerminal.tsx`)
+  - Secondary serial port slot (`serial-data-2`) + `Dual` split-pane toggle to monitor and send commands to two COM ports simultaneously.
+- [x] **Sensor & Peripheral Code Generator** (`src/data/sensorRecipes.ts` & `src/components/tools/SensorWizardModal.tsx`)
+  - 12 board-agnostic sensor/peripheral recipes (BME280, SSD1306, MPU6050, DHT22, HC-SR04, WS2812B, DS18B20, BH1750, INA219, VL53L0X, Servo, Rotary Encoder) auto-filled from board pinouts with optional `lib_deps` install.
+- [x] **Built-In Git Panel & Diff Viewer** (`src-tauri/src/commands/git_cmd.rs`, `src/components/tools/GitPanel.tsx`, `src/components/workspace/FileTree.tsx`)
+  - Explorer `M`/`U`/`A`/`D` status badges, Monaco side-by-side DiffEditor, stage/unstage, commit, push, and `git init`.
+- [x] **Firmware Size Diff** (`src/components/tools/MemoryMapPanel.tsx`)
+  - Pin any build as a baseline and view `+Δ / -Δ` byte deltas for Flash, RAM, and top ELF symbols.
+- [x] **Multi-Board Synced Flashing** (`src-tauri/src/commands/build_cmd.rs` & `src/components/tools/MultiFlashModal.tsx`)
+  - Compiles once and flashes 2+ selected COM ports concurrently in parallel.
+- [x] **In-App Documentation & Help Guide** (`docs/USER_GUIDE.md` & `src/components/tools/DocsModal.tsx`)
+  - Searchable guide for every Fluxon tool wired into `Help > Fluxon Documentation & Tools Guide` and `Ctrl+K`.
+- [x] **2-Tab Ribbon & 6 New Themes** (`src/components/workspace/TopToolbar.tsx` & `src/styles/themes.ts`)
+  - Condensed 2-tab Ribbon (`WORKBENCH` + `DEBUG & RELEASE`) with Classic fallback in Settings, plus 3 eye-friendly faded light themes (*Warm Paper*, *Soft Mist*, *Sage Daylight*) and 3 dark themes (*Tokyo Night*, *Catppuccin Mocha*, *Forest Pine*).
+
+---
+
+## Upcoming / Planned (`v1.6.0+`)
+
+- [ ] **Phase 2 — SWD / JTAG Hardware Debugger (OpenOCD + GDB):** Step-by-step breakpoints, call stack, and live variable watch over ST-Link, J-Link, or ESP32-S3 built-in USB-JTAG
+- [ ] **Serial Plotter Export & Alerts:** Export telemetry charts to CSV/PNG + configurable threshold triggers
+- [ ] **Publish `fluxon-bin` to Arch AUR:** Push `packaging/aur/PKGBUILD` + `.SRCINFO` to `aur.archlinux.org`
+
+---
+
+## Potential Ideas & Future Exploration
+
+- [ ] **ESPHome YAML Visual Builder & Live Logs:** Visual component editor for ESPHome nodes, Wi-Fi adoption, and OTA log streaming
+- [ ] **Browser / QEMU Hardware Simulator (Wokwi-style):** Simulate ESP32/RP2040/AVR LEDs, I2C OLEDs, and serial output offline without physical hardware
+- [ ] **ESP32 Partition Table Visual Editor:** Drag-and-drop `partitions.csv` designer for OTA slots, LittleFS/SPIFFS, and NVS sizes
+- [ ] **BLE GATT & Wi-Fi Packet Explorer:** Built-in BLE service/characteristic inspector and mDNS/MQTT topic monitor
+- [ ] **Logic Analyzer / Sigrok PulseView Bridge:** Trigger and view digital SPI/I2C/UART waveforms directly beside the Serial Monitor
+- [ ] **Multi-Board Synced Flashing:** Flash and monitor 2+ identical boards in parallel for fleet/classroom deployments
+- [ ] **Battery & Power Budget Estimator:** Estimate deep-sleep + active Wi-Fi/BLE runtime from board and sensor current profiles
+- [ ] **Firmware Size Diff & CI Regression Gate:** Compare Flash/RAM delta between builds and snapshots to catch bloat early

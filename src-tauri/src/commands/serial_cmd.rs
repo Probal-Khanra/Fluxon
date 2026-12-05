@@ -33,6 +33,34 @@ pub async fn send_serial(data: String, state: State<'_, AppState>) -> Result<(),
 }
 
 #[tauri::command]
+pub async fn open_serial_secondary(
+    port: String,
+    baud: u32,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), FluxonError> {
+    if let Err(err) = serial::open_serial_secondary(&app, &state, port, baud) {
+        logger::log_error(&state.app_data_dir, &err);
+        return Err(err);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn close_serial_secondary(state: State<'_, AppState>) -> Result<(), FluxonError> {
+    serial::close_serial_secondary(&state)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn send_serial_secondary(
+    data: String,
+    state: State<'_, AppState>,
+) -> Result<(), FluxonError> {
+    serial::send_serial_secondary(&state, &data)
+}
+
+#[tauri::command]
 pub async fn set_dtr_rts(
     dtr: bool,
     rts: bool,

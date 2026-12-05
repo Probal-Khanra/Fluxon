@@ -1,13 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Activity,
+  Archive,
+  BookOpen,
+  Bug,
+  Calculator,
   Check,
   ChevronDown,
+  ChevronUp,
+  Code2,
+  Cpu,
+  FileArchive,
+  FilePlus,
+  Flame,
+  FolderOpen,
+  GitBranch,
   Hammer,
+  HardDrive,
+  HelpCircle,
+  LayoutList,
   Loader2,
+  Package,
   PanelRight,
   Play,
+  Redo2,
   RefreshCw,
+  Save,
   Search,
+  Settings,
+  ShieldAlert,
+  Sliders,
+  Stethoscope,
+  Terminal,
+  Undo2,
+  Wand2,
   Zap,
 } from "lucide-react";
 import { formatTauriError, tauriApi } from "@/api/tauri";
@@ -88,6 +114,27 @@ export function TopToolbar() {
   const resetProject = useProjectStore((s) => s.resetProject);
 
   const [refreshing, setRefreshing] = useState(false);
+  const [ribbonMode, setRibbonMode] = useState<"ribbon" | "classic">(() => {
+    try {
+      return localStorage.getItem("fluxon:toolbar-mode") === "classic"
+        ? "classic"
+        : "ribbon";
+    } catch {
+      return "ribbon";
+    }
+  });
+  const [ribbonTab, setRibbonTab] = useState<"workbench" | "debug">(
+    "workbench"
+  );
+  const [ribbonCollapsed, setRibbonCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("fluxon:ribbon-collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [openGroupMenu, setOpenGroupMenu] = useState<string | null>(null);
+  const [openGroupPos, setOpenGroupPos] = useState<{ left: number; top: number } | null>(null);
   const [toolbarError, setToolbarError] = useState<string | null>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [flashMenuOpen, setFlashMenuOpen] = useState(false);
@@ -100,6 +147,7 @@ export function TopToolbar() {
 
   const menuRef = useRef<HTMLDivElement>(null);
   const flashMenuRef = useRef<HTMLDivElement>(null);
+  const ribbonRef = useRef<HTMLDivElement>(null);
 
   const activeTab = openTabs.find((t) => t.path === activeTabPath) ?? null;
   const isMac =
@@ -125,6 +173,15 @@ export function TopToolbar() {
 
   useEffect(() => {
     void refreshPorts();
+    const onModeChanged = (e: Event) => {
+      const next = (e as CustomEvent<"ribbon" | "classic">).detail;
+      if (next === "ribbon" || next === "classic") {
+        setRibbonMode(next);
+      }
+    };
+    window.addEventListener("fluxon:toolbar-mode-changed", onModeChanged);
+    return () =>
+      window.removeEventListener("fluxon:toolbar-mode-changed", onModeChanged);
   }, []);
 
   useEffect(() => {
@@ -135,6 +192,9 @@ export function TopToolbar() {
       }
       if (flashMenuRef.current && !flashMenuRef.current.contains(target)) {
         setFlashMenuOpen(false);
+      }
+      if (ribbonRef.current && !ribbonRef.current.contains(target)) {
+        setOpenGroupMenu(null);
       }
     };
     const onDocKeyDown = (e: KeyboardEvent) => {
@@ -312,6 +372,10 @@ export function TopToolbar() {
         action: () => void handleOpenFolderFromMenu(),
       },
       {
+        label: "Examples...",
+        action: () => setActiveModal("examples"),
+      },
+      {
         label: "Save",
         shortcut: "Ctrl+S",
         disabled: !activeTabPath,
@@ -368,6 +432,11 @@ export function TopToolbar() {
         label: "Insert Hardware Snippet...",
         action: () => setActiveModal("snippets"),
       },
+      {
+        label: "Sensor / Peripheral Generator...",
+        disabled: !activeTabPath,
+        action: () => setActiveModal("sensors"),
+      },
     ],
     Project: [
       {
@@ -379,6 +448,11 @@ export function TopToolbar() {
         label: projectMode === "micropython" ? "Upload & Run" : "Flash",
         disabled: buildState !== "idle",
         action: () => void handleFlash(false),
+      },
+      {
+        label: "Multi-Board Synced Flash...",
+        disabled: projectMode !== "cpp" || !projectPath,
+        action: () => setActiveModal("multiFlash"),
       },
       {
         label: "Clean Build",
@@ -451,6 +525,20 @@ export function TopToolbar() {
         action: () => openWorkspaceTool("libraries"),
       },
       {
+        label: "Platform / Core Manager",
+        action: () => openWorkspaceTool("platforms"),
+      },
+      {
+        label: "Git & Diff Viewer",
+        disabled: !projectPath,
+        action: () => openWorkspaceTool("git"),
+      },
+      {
+        label: "Check Pin Conflicts",
+        disabled: !projectPath,
+        action: () => setActiveModal("pinConflicts"),
+      },
+      {
         label: "Pinout Viewer",
         action: () => openWorkspaceTool("pinouts"),
       },
@@ -484,6 +572,10 @@ export function TopToolbar() {
     ],
     Help: [
       {
+        label: "Fluxon Documentation & Tools Guide",
+        action: () => setActiveModal("docs"),
+      },
+      {
         label: "Serial Monitor & Macros Guide",
         action: () => {
           setTerminalTab("serial");
@@ -510,85 +602,379 @@ export function TopToolbar() {
     Boolean(selectedPort) &&
     (selectedPort.startsWith("ota:") || ports.length > 0);
 
+  interface RibbonAction {
+    id: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    disabled?: boolean;
+    onClick: () => void | Promise<void>;
+  }
+
+  interface RibbonGroup {
+    id: string;
+    label: string;
+    actions: RibbonAction[];
+    dropdown?: MenuItem[];
+  }
+
+  const ribbonTabs: Array<{
+    id: "workbench" | "debug";
+    label: string;
+    groups: RibbonGroup[];
+  }> = [
+    {
+      id: "workbench",
+      label: "WORKBENCH",
+      groups: [
+        {
+          id: "wb-file",
+          label: "FILE",
+          actions: [
+            {
+              id: "new-file",
+              label: "New File",
+              icon: FilePlus,
+              onClick: () => {
+                if (!explorerOpen) toggleExplorer();
+                window.dispatchEvent(new CustomEvent("fluxon:new-file"));
+              },
+            },
+            {
+              id: "examples",
+              label: "Examples",
+              icon: BookOpen,
+              onClick: () => setActiveModal("examples"),
+            },
+            {
+              id: "open-folder",
+              label: "Open",
+              icon: FolderOpen,
+              onClick: () => handleOpenFolderFromMenu(),
+            },
+          ],
+          dropdown: menus.File,
+        },
+        {
+          id: "wb-gen",
+          label: "GENERATE",
+          actions: [
+            {
+              id: "sensor-gen",
+              label: "Sensors",
+              icon: Wand2,
+              disabled: !activeTabPath,
+              onClick: () => setActiveModal("sensors"),
+            },
+            {
+              id: "snippets",
+              label: "Snippets",
+              icon: Code2,
+              onClick: () => setActiveModal("snippets"),
+            },
+          ],
+          dropdown: menus.Edit,
+        },
+        {
+          id: "wb-hw",
+          label: "HARDWARE",
+          actions: [
+            {
+              id: "pinouts",
+              label: "Pinouts",
+              icon: Cpu,
+              onClick: () => openWorkspaceTool("pinouts"),
+            },
+            {
+              id: "pin-conflicts",
+              label: "Conflicts",
+              icon: ShieldAlert,
+              disabled: !projectPath,
+              onClick: () => setActiveModal("pinConflicts"),
+            },
+            {
+              id: "pio-config",
+              label: "Config",
+              icon: Sliders,
+              disabled: projectMode !== "cpp",
+              onClick: () => openWorkspaceTool("config"),
+            },
+            {
+              id: "platforms",
+              label: "Platforms",
+              icon: Package,
+              onClick: () => openWorkspaceTool("platforms"),
+            },
+            {
+              id: "libraries",
+              label: "Libraries",
+              icon: BookOpen,
+              disabled: projectMode !== "cpp",
+              onClick: () => openWorkspaceTool("libraries"),
+            },
+            {
+              id: "littlefs",
+              label: "LittleFS",
+              icon: HardDrive,
+              disabled: projectMode !== "cpp",
+              onClick: () => openWorkspaceTool("filesystem"),
+            },
+          ],
+        },
+        {
+          id: "wb-ws",
+          label: "WORKSPACE",
+          actions: [
+            {
+              id: "toggle-explorer",
+              label: "Explorer",
+              icon: LayoutList,
+              onClick: () => toggleExplorer(),
+            },
+            {
+              id: "serial-tab",
+              label: "Serial",
+              icon: Terminal,
+              onClick: () => {
+                if (!bottomPanelOpen) toggleBottomPanel();
+                setTerminalTab("serial");
+              },
+            },
+            {
+              id: "plotter-tab",
+              label: "Plotter",
+              icon: Activity,
+              onClick: () => {
+                if (!bottomPanelOpen) toggleBottomPanel();
+                setTerminalTab("plotter");
+              },
+            },
+          ],
+          dropdown: menus.View,
+        },
+      ],
+    },
+    {
+      id: "debug",
+      label: "DEBUG & RELEASE",
+      groups: [
+        {
+          id: "dbg-flash",
+          label: "FLASH & DOCTOR",
+          actions: [
+            {
+              id: "multi-flash",
+              label: "Multi-Flash",
+              icon: Flame,
+              disabled: projectMode !== "cpp" || !projectPath,
+              onClick: () => setActiveModal("multiFlash"),
+            },
+            {
+              id: "doctor",
+              label: "Doctor",
+              icon: Stethoscope,
+              onClick: () => setActiveModal("doctor"),
+            },
+          ],
+          dropdown: menus.Project,
+        },
+        {
+          id: "dbg-analyze",
+          label: "ANALYZE",
+          actions: [
+            {
+              id: "memory-map",
+              label: "Memory Diff",
+              icon: HardDrive,
+              disabled: projectMode !== "cpp",
+              onClick: () => openWorkspaceTool("memory"),
+            },
+            {
+              id: "crash-decoder",
+              label: "Crash",
+              icon: Bug,
+              disabled: projectMode !== "cpp",
+              onClick: () => openWorkspaceTool("crash"),
+            },
+            {
+              id: "calculators",
+              label: "Calculators",
+              icon: Calculator,
+              onClick: () => openWorkspaceTool("calculator"),
+            },
+          ],
+          dropdown: menus.Tools,
+        },
+        {
+          id: "dbg-git",
+          label: "GIT & RELEASE",
+          actions: [
+            {
+              id: "git-panel",
+              label: "Git & Diff",
+              icon: GitBranch,
+              disabled: !projectPath,
+              onClick: () => openWorkspaceTool("git"),
+            },
+            {
+              id: "save-snap",
+              label: "Snapshot",
+              icon: Archive,
+              disabled: !projectPath,
+              onClick: () => setActiveModal("snapshots"),
+            },
+            {
+              id: "export-zip",
+              label: "Export ZIP",
+              icon: FileArchive,
+              disabled: !projectPath,
+              onClick: () => handleExportCleanZip(),
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  const activeRibbonGroups =
+    ribbonTabs.find((t) => t.id === ribbonTab)?.groups ?? ribbonTabs[0].groups;
+
+  const toggleRibbonCollapsed = () => {
+    const next = !ribbonCollapsed;
+    setRibbonCollapsed(next);
+    try {
+      localStorage.setItem("fluxon:ribbon-collapsed", String(next));
+    } catch {
+      // ignore
+    }
+  };
+
   return (
-    <header className="h-10 px-2 bg-fluxon-surface border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0 select-none">
-      {/* Left Zone: Brand + Visible Menu Strip */}
-      <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
-        <button
-          type="button"
-          onClick={() => void handleBackToHub()}
-          title="Return to Start Screen"
-          className="h-7 px-1.5 rounded inline-flex items-center justify-center text-fluxon-text hover:bg-fluxon-elevated transition-colors shrink-0"
-        >
-          <FluxonMiniLogo />
-        </button>
-
-        <nav className="flex items-center gap-0.5 shrink-0">
-          {Object.keys(menus).map((category) => {
-            const isOpen = activeMenu === category;
-            return (
-              <div key={category} className="relative">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveMenu((prev) => (prev === category ? null : category))
-                  }
-                  onMouseEnter={() => {
-                    if (activeMenu !== null) setActiveMenu(category);
-                  }}
-                  className={`h-7 px-2 rounded text-xs whitespace-nowrap transition-colors ${
-                    isOpen
-                      ? "bg-fluxon-elevated text-fluxon-text"
-                      : "text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated/60"
-                  }`}
-                >
-                  {category}
-                </button>
-
-                {isOpen && (
-                  <div className="absolute left-0 top-full mt-1 w-64 py-1 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl z-50">
-                    {menus[category].map((item) => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        disabled={item.disabled}
-                        onClick={() => {
-                          setActiveMenu(null);
-                          void item.action();
-                        }}
-                        className="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-3 text-fluxon-text hover:bg-fluxon-elevated disabled:opacity-40 disabled:pointer-events-none"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className="w-3.5 flex items-center justify-center">
-                            {item.checked && (
-                              <Check className="w-3 h-3 text-fluxon-accent" />
-                            )}
-                          </span>
-                          <span>{item.label}</span>
-                        </span>
-                        {item.shortcut && (
-                          <span className="text-[10px] font-mono text-fluxon-dim">
-                            {item.shortcut}
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-
-        {toolbarError && (
-          <span
-            className="ml-2 text-[11px] font-mono text-fluxon-accent truncate max-w-[160px]"
-            title={toolbarError}
+    <header className="relative z-40 bg-fluxon-surface border-b border-fluxon-border flex flex-col shrink-0 select-none">
+      {/* Row 1: Compact Top Utility Bar */}
+      <div className="h-9 px-2 flex items-center justify-between gap-2">
+        {/* Left Zone: Hub + Quick Save/Undo/Redo + Classic Menu or Project Pill */}
+        <div className="flex items-center gap-1 shrink-0" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => void handleBackToHub()}
+            title="Return to Start Screen"
+            className="h-7 px-1.5 rounded inline-flex items-center justify-center text-fluxon-text hover:bg-fluxon-elevated transition-colors shrink-0"
           >
-            {toolbarError}
-          </span>
-        )}
-      </div>
+            <FluxonMiniLogo />
+          </button>
+
+          {ribbonMode === "ribbon" ? (
+            <>
+              <button
+                type="button"
+                disabled={!activeTabPath}
+                onClick={() => {
+                  if (activeTabPath) void saveTab(activeTabPath);
+                }}
+                title="Save (Ctrl+S)"
+                className="h-7 w-7 inline-flex items-center justify-center rounded text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated disabled:opacity-40"
+              >
+                <Save className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!activeTabPath}
+                onClick={() => dispatchEditorAction("undo")}
+                title="Undo (Ctrl+Z)"
+                className="h-7 w-7 inline-flex items-center justify-center rounded text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated disabled:opacity-40"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!activeTabPath}
+                onClick={() => dispatchEditorAction("redo")}
+                title="Redo (Ctrl+Y)"
+                className="h-7 w-7 inline-flex items-center justify-center rounded text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated disabled:opacity-40"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+              {projectName && (
+                <div className="hidden md:flex items-center gap-1.5 ml-1 px-2 py-0.5 rounded bg-fluxon-bg/70 border border-fluxon-border/70 text-[11px] font-mono text-fluxon-text">
+                  <span className="truncate max-w-[140px]">{projectName}</span>
+                  {activeProject?.board && (
+                    <span className="text-fluxon-dim">
+                      · {activeProject.board}
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <nav className="flex items-center gap-0.5 shrink-0">
+              {Object.keys(menus).map((category) => {
+                const isOpen = activeMenu === category;
+                return (
+                  <div key={category} className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveMenu((prev) =>
+                          prev === category ? null : category
+                        )
+                      }
+                      onMouseEnter={() => {
+                        if (activeMenu !== null) setActiveMenu(category);
+                      }}
+                      className={`h-7 px-2 rounded text-xs whitespace-nowrap transition-colors ${
+                        isOpen
+                          ? "bg-fluxon-elevated text-fluxon-text"
+                          : "text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated/60"
+                      }`}
+                    >
+                      {category}
+                    </button>
+
+                    {isOpen && (
+                      <div className="absolute left-0 top-full mt-1.5 w-64 py-1.5 bg-fluxon-elevated/95 backdrop-blur-md border border-white/12 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.65)] ring-1 ring-black/50 z-[100]">
+                        {menus[category].map((item) => (
+                          <button
+                            key={item.label}
+                            type="button"
+                            disabled={item.disabled}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              void item.action();
+                            }}
+                            className="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-3 text-fluxon-text hover:bg-white/[0.07] disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className="w-3.5 flex items-center justify-center">
+                                {item.checked && (
+                                  <Check className="w-3 h-3 text-fluxon-accent" />
+                                )}
+                              </span>
+                              <span>{item.label}</span>
+                            </span>
+                            {item.shortcut && (
+                              <span className="text-[10px] font-mono text-fluxon-dim">
+                                {item.shortcut}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
+          )}
+
+          {toolbarError && (
+            <span
+              className="ml-2 text-[11px] font-mono text-fluxon-accent truncate max-w-[160px]"
+              title={toolbarError}
+            >
+              {toolbarError}
+            </span>
+          )}
+        </div>
 
       {/* Center Zone: Responsive Command Palette Trigger */}
       <button
@@ -782,14 +1168,14 @@ export function TopToolbar() {
           )}
 
           {flashMenuOpen && (
-            <div className="absolute right-0 top-full mt-1 w-56 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl py-1 z-50">
+            <div className="absolute right-0 top-full mt-1.5 w-56 bg-fluxon-elevated/95 backdrop-blur-md border border-white/12 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.65)] ring-1 ring-black/50 py-1.5 z-[100]">
               <button
                 type="button"
                 onClick={() => {
                   setFlashMenuOpen(false);
                   void handleFlash(true);
                 }}
-                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-fluxon-elevated"
+                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-white/[0.07] transition-colors"
               >
                 Flash &amp; Open Serial Monitor
               </button>
@@ -799,7 +1185,7 @@ export function TopToolbar() {
                   setFlashMenuOpen(false);
                   if (projectPath) void tauriApi.config.cleanBuildCache(projectPath);
                 }}
-                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-fluxon-elevated"
+                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-white/[0.07] transition-colors"
               >
                 Clean Build
               </button>
@@ -809,7 +1195,7 @@ export function TopToolbar() {
                   setFlashMenuOpen(false);
                   void handleEraseFlash();
                 }}
-                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-fluxon-elevated"
+                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-white/[0.07] transition-colors"
               >
                 Erase Flash
               </button>
@@ -819,14 +1205,179 @@ export function TopToolbar() {
                   setFlashMenuOpen(false);
                   if (projectPath) void lspClient.startForProject(projectPath, false);
                 }}
-                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-fluxon-elevated"
+                className="w-full text-left px-3 py-1.5 text-xs text-fluxon-text hover:bg-white/[0.07] transition-colors"
               >
                 Regenerate IntelliSense (compiledb)
               </button>
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setActiveModal("docs")}
+          title="Fluxon Documentation & Tools Guide"
+          className="h-7 w-7 inline-flex items-center justify-center rounded text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated transition-colors"
+        >
+          <HelpCircle className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveModal("settings")}
+          title="Settings & Themes"
+          className="h-7 w-7 inline-flex items-center justify-center rounded text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated transition-colors"
+        >
+          <Settings className="w-3.5 h-3.5" />
+        </button>
       </div>
+      </div>
+
+      {/* Row 2 & 3: Fusion-Style Context Tabs + Compact Horizontal Ribbon */}
+      {ribbonMode === "ribbon" && (
+        <div ref={ribbonRef} className="border-t border-fluxon-border/70">
+          <div className="h-7 px-3 flex items-center justify-between bg-fluxon-bg/35">
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {ribbonTabs.map((tab) => {
+                const active = tab.id === ribbonTab;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setRibbonTab(tab.id);
+                      if (ribbonCollapsed) setRibbonCollapsed(false);
+                    }}
+                    className={`h-7 px-2.5 text-[10px] font-mono font-semibold tracking-wider border-b-2 transition-colors whitespace-nowrap ${
+                      active
+                        ? "border-fluxon-accent text-fluxon-text"
+                        : "border-transparent text-fluxon-muted hover:text-fluxon-text"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={toggleRibbonCollapsed}
+              title={ribbonCollapsed ? "Expand Ribbon Strip" : "Collapse Ribbon Strip"}
+              className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-dim hover:text-fluxon-text"
+            >
+              {ribbonCollapsed ? (
+                <ChevronDown className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronUp className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
+
+          {!ribbonCollapsed && (
+            <div className="px-3 py-1.5 flex items-stretch gap-3 overflow-x-auto bg-fluxon-surface">
+              {activeRibbonGroups.map((group, idx) => {
+                const isGroupOpen = openGroupMenu === group.id;
+                return (
+                  <div
+                    key={group.id}
+                    data-ribbon-group={group.id}
+                    className={`flex flex-col justify-between ${
+                      idx > 0 ? "pl-3 border-l border-fluxon-border/70" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-1">
+                      {group.actions.map((act) => {
+                        const Icon = act.icon;
+                        return (
+                          <button
+                            key={act.id}
+                            type="button"
+                            disabled={act.disabled}
+                            onClick={() => {
+                              setOpenGroupMenu(null);
+                              void act.onClick();
+                            }}
+                            className="px-2 py-1 rounded hover:bg-fluxon-elevated disabled:opacity-40 disabled:pointer-events-none flex flex-col items-center gap-0.5 text-fluxon-text transition-colors min-w-[46px]"
+                          >
+                            <Icon className="w-4 h-4 text-fluxon-accent" />
+                            <span className="text-[10px] text-fluxon-muted whitespace-nowrap">
+                              {act.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="relative flex justify-center mt-0.5">
+                      {group.dropdown ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              if (openGroupMenu === group.id) {
+                                setOpenGroupMenu(null);
+                                setOpenGroupPos(null);
+                              } else {
+                                const btnRect = e.currentTarget.getBoundingClientRect();
+                                const groupEl = e.currentTarget.closest("[data-ribbon-group]");
+                                const groupRect = groupEl?.getBoundingClientRect();
+                                const leftAnchor = groupRect ? groupRect.left : btnRect.left;
+                                setOpenGroupPos({
+                                  left: Math.max(8, Math.min(leftAnchor, window.innerWidth - 236)),
+                                  top: btnRect.bottom + 4,
+                                });
+                                setOpenGroupMenu(group.id);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-0.5 text-[9px] font-mono tracking-wider px-1.5 rounded transition-colors ${
+                              isGroupOpen
+                                ? "bg-fluxon-elevated text-fluxon-text"
+                                : "text-fluxon-dim hover:text-fluxon-text"
+                            }`}
+                          >
+                            <span>{group.label}</span>
+                            <ChevronDown className="w-2.5 h-2.5" />
+                          </button>
+                          {isGroupOpen && openGroupPos && (
+                            <div
+                              style={{ left: openGroupPos.left, top: openGroupPos.top }}
+                              className="fixed w-56 py-1.5 bg-fluxon-elevated/95 backdrop-blur-md border border-white/12 rounded-lg shadow-[0_12px_32px_rgba(0,0,0,0.65)] ring-1 ring-black/50 z-[100]"
+                            >
+                              {group.dropdown.map((item) => (
+                                <button
+                                  key={item.label}
+                                  type="button"
+                                  disabled={item.disabled}
+                                  onClick={() => {
+                                    setOpenGroupMenu(null);
+                                    void item.action();
+                                  }}
+                                  className="w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 text-fluxon-text hover:bg-white/[0.07] disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                                >
+                                  <span>{item.label}</span>
+                                  {item.shortcut && (
+                                    <span className="text-[10px] font-mono text-fluxon-dim">
+                                      {item.shortcut}
+                                    </span>
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-[9px] font-mono tracking-wider text-fluxon-dim">
+                          {group.label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Add Manual OTA IP Modal */}
       {manualIpOpen && (

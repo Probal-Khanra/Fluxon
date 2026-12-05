@@ -30,6 +30,8 @@ interface TreeItemProps {
   onSelectFolder: (node: FileNode) => void;
   onDeleteNode: (node: FileNode) => void;
   onContextMenu: (e: React.MouseEvent, node: FileNode) => void;
+  gitStatusMap: Map<string, string>;
+  projectPath: string | null;
 }
 
 function TreeItem({
@@ -46,11 +48,22 @@ function TreeItem({
   onSelectFolder,
   onDeleteNode,
   onContextMenu,
+  gitStatusMap,
+  projectPath,
 }: TreeItemProps) {
   const [expanded, setExpanded] = useState(depth < 1);
   const isFileSelected = !node.isDir && node.path === activeTabPath;
   const isFolderSelected = node.isDir && node.path === selectedFolderPath;
   const isRenaming = renamingPath === node.path;
+
+  const gitBadge = (() => {
+    if (node.isDir || !projectPath) return null;
+    const rel = node.path
+      .slice(projectPath.length)
+      .replace(/^[/\\]+/, "")
+      .replace(/\\/g, "/");
+    return gitStatusMap.get(rel) ?? null;
+  })();
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -127,17 +140,32 @@ function TreeItem({
         </div>
 
         {!isRenaming && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDeleteNode(node);
-            }}
-            title={`Delete ${node.name}`}
-            className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-fluxon-border text-fluxon-dim hover:text-fluxon-accent transition-opacity"
-          >
-            <Trash2 className="w-3 h-3" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {gitBadge && (
+              <span
+                className={`text-[10px] font-mono font-bold ${
+                  gitBadge === "M"
+                    ? "text-amber-400"
+                    : gitBadge === "D"
+                    ? "text-fluxon-error"
+                    : "text-fluxon-success"
+                }`}
+              >
+                {gitBadge}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteNode(node);
+              }}
+              title={`Delete ${node.name}`}
+              className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-fluxon-border text-fluxon-dim hover:text-fluxon-accent transition-opacity"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
         )}
       </div>
 
@@ -159,6 +187,8 @@ function TreeItem({
               onSelectFolder={onSelectFolder}
               onDeleteNode={onDeleteNode}
               onContextMenu={onContextMenu}
+              gitStatusMap={gitStatusMap}
+              projectPath={projectPath}
             />
           ))}
         </div>
@@ -192,6 +222,29 @@ export function FileTree() {
     node: FileNode;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [gitStatusMap, setGitStatusMap] = useState<Map<string, string>>(new Map());
+
+  useEffect(() => {
+    if (!projectPath) {
+      setGitStatusMap(new Map());
+      return;
+    }
+    let active = true;
+    tauriApi.git
+      .status(projectPath)
+      .then((res) => {
+        if (!active || !res.isRepo) return;
+        const map = new Map<string, string>();
+        for (const f of res.files) {
+          map.set(f.path.replace(/\\/g, "/"), f.status);
+        }
+        setGitStatusMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [projectPath, fileTree]);
 
   useEffect(() => {
     const closeMenu = () => setContextMenu(null);
@@ -402,6 +455,8 @@ export function FileTree() {
               onSelectFile={(n) => void openFile(n.path, n.name)}
               onSelectFolder={(n) => setSelectedFolderPath(n.path)}
               onDeleteNode={(n) => void handleDeleteNode(n)}
+              gitStatusMap={gitStatusMap}
+              projectPath={projectPath}
               onContextMenu={(e, n) => {
                 e.preventDefault();
                 e.stopPropagation();

@@ -1,0 +1,26 @@
+{
+  "id": "bbc-microbit-v2",
+  "name": "BBC micro:bit V2",
+  "mcu": "nRF52833 (Cortex-M4 BLE)",
+  "logicVoltage": "3.3V",
+  "leftPins": [
+    { "pin": 1, "label": "P0 / A0 (Ring)", "gpio": "P0.02", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 2, "label": "P1 / A1 (Ring)", "gpio": "P0.03", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 3, "label": "P2 / A2 (Ring)", "gpio": "P0.04", "buses": ["adc", "pwm"], "voltage": "3.3V" },
+    { "pin": 4, "label": "P3 / A3 (Col1)", "gpio": "P0.31", "buses": ["adc"], "voltage": "3.3V", "warning": "Shared with LED matrix." },
+    { "pin": 5, "label": "P4 / A4 (Col2)", "gpio": "P0.28", "buses": ["adc"], "voltage": "3.3V", "warning": "Shared with LED matrix." },
+    { "pin": 6, "label": "P5 (Button A)", "gpio": "P0.14", "buses": ["gpio"], "voltage": "3.3V" },
+    { "pin": 7, "label": "P8", "gpio": "P0.10", "buses": ["gpio"], "voltage": "3.3V" },
+    { "pin": 8, "label": "P11 (Button B)", "gpio": "P0.23", "buses": ["gpio"], "voltage": "3.3V" }
+  ],
+  "rightPins": [
+    { "pin": 16, "label": "3V (Ring)", "gpio": "3V3", "buses": ["power"], "voltage": "3.3V" },
+    { "pin": 15, "label": "GND (Ring)", "gpio": "GND", "buses": ["power"], "voltage": "0V" },
+    { "pin": 14, "label": "P19 / SCL", "gpio": "P0.26", "buses": ["i2c"], "voltage": "3.3V" },
+    { "pin": 13, "label": "P20 / SDA", "gpio": "P1.00", "buses": ["i2c"], "voltage": "3.3V" },
+    { "pin": 12, "label": "P13 / SCK", "gpio": "P0.17", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 11, "label": "P14 / MISO", "gpio": "P0.01", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 10, "label": "P15 / MOSI", "gpio": "P0.13", "buses": ["spi"], "voltage": "3.3V" },
+    { "pin": 9, "label": "P16 / CS", "gpio": "P1.02", "buses": ["spi"], "voltage": "3.3V" }
+  ]
+}
