@@ -393,6 +393,24 @@ export const COMMUNITY_THEMES: ThemeDefinition[] = [
   },
 ];
 
+export const THEME_TOKEN_FIELDS: Array<{
+  key: string;
+  label: string;
+  group: "Surfaces" | "Text" | "Accents & Status";
+}> = [
+  { key: "--bg-canvas", label: "Main Canvas", group: "Surfaces" },
+  { key: "--bg-panel", label: "Panels & Sidebars", group: "Surfaces" },
+  { key: "--bg-elevated", label: "Elevated & Menus", group: "Surfaces" },
+  { key: "--border-subtle", label: "Borders", group: "Surfaces" },
+  { key: "--text-primary", label: "Primary Text", group: "Text" },
+  { key: "--text-muted", label: "Muted Text", group: "Text" },
+  { key: "--text-dim", label: "Dim Hints", group: "Text" },
+  { key: "--accent-primary", label: "Primary Accent", group: "Accents & Status" },
+  { key: "--accent-hover", label: "Accent Hover", group: "Accents & Status" },
+  { key: "--status-success", label: "Success", group: "Accents & Status" },
+  { key: "--status-warning", label: "Warning", group: "Accents & Status" },
+];
+
 export function resolveEffectiveTokens(
   settings: AppSettings,
   customThemes: ThemeDefinition[]
@@ -428,6 +446,14 @@ export function resolveEffectiveTokens(
   const rad = RADIUS_MAP[settings.cornerRadius || "modern"] ?? RADIUS_MAP.modern;
   tokens["--radius-sm"] = rad.sm;
   tokens["--radius-md"] = rad.md;
+
+  if (settings.customTokens) {
+    for (const [k, v] of Object.entries(settings.customTokens)) {
+      if (v && v.trim()) {
+        tokens[k] = v.trim();
+      }
+    }
+  }
 
   return { isDark, tokens };
 }

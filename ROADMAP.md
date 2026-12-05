@@ -45,8 +45,8 @@
   - Compiles once and flashes 2+ selected COM ports concurrently in parallel.
 - [x] **In-App Documentation & Help Guide** (`docs/USER_GUIDE.md` & `src/components/tools/DocsModal.tsx`)
   - Searchable guide for every Fluxon tool wired into `Help > Fluxon Documentation & Tools Guide` and `Ctrl+K`.
-- [x] **2-Tab Ribbon & 6 New Themes** (`src/components/workspace/TopToolbar.tsx` & `src/styles/themes.ts`)
-  - Condensed 2-tab Ribbon (`WORKBENCH` + `DEBUG & RELEASE`) with Classic fallback in Settings, plus 3 eye-friendly faded light themes (*Warm Paper*, *Soft Mist*, *Sage Daylight*) and 3 dark themes (*Tokyo Night*, *Catppuccin Mocha*, *Forest Pine*).
+- [x] **2-Tab Ribbon, Per-Part Theme Customizer & 6 New Themes** (`src/components/workspace/TopToolbar.tsx`, `src/components/tools/SettingsModal.tsx`, `src/styles/themes.ts`)
+  - Condensed 2-tab Ribbon (`WORKBENCH` + `DEBUG & RELEASE`) with Classic fallback in Settings, 3 eye-friendly faded light themes (*Warm Paper*, *Soft Mist*, *Sage Daylight*), 3 dark themes (*Tokyo Night*, *Catppuccin Mocha*, *Forest Pine*), full per-token color picker customization, and auto-synced light/dark Monaco editor.
 
 ---
 

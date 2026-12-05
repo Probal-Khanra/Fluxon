@@ -22,6 +22,7 @@ import {
   injectCachedFontCss,
   resolveEffectiveTokens,
   SURFACE_PRESETS,
+  THEME_TOKEN_FIELDS,
 } from "@/styles/themes";
 import type { AppSettings, ThemeDefinition } from "@/types";
 
@@ -91,16 +92,18 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
   const handleSelectTheme = async (theme: ThemeDefinition) => {
     setError(null);
+    const matchedSurface = SURFACE_PRESETS[theme.id]
+      ? theme.id
+      : theme.id === "nordic-slate"
+      ? "nordic"
+      : "";
     await persistSettings({
       ...settings,
       theme: theme.id,
       customAccent: null,
-      surfacePreset:
-        theme.id === "carbon-light"
-          ? "carbon-light"
-          : theme.id === "nordic-slate"
-          ? "nordic"
-          : "obsidian",
+      customTokens: {},
+      surfacePreset: matchedSurface,
+      editorTheme: theme.isDark ? "fluxon-obsidian" : "vs",
     });
   };
 
@@ -409,6 +412,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             void persistSettings({
                               ...settings,
                               surfacePreset: id,
+                              editorTheme: sp.isDark ? "fluxon-obsidian" : "vs",
                             })
                           }
                           className={`inline-flex items-center gap-2 px-2.5 py-1 rounded border text-[11px] font-mono transition-colors ${
@@ -490,6 +494,95 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     </select>
                   </div>
                 </div>
+              </div>
+
+              {/* Full Per-Part Theme Color Customizer */}
+              <div className="p-4 rounded-md bg-fluxon-bg border border-fluxon-border space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-fluxon-muted">
+                      Customize Every Part
+                    </div>
+                    <p className="text-[11px] text-fluxon-dim mt-0.5">
+                      Pick custom colors for any surface, text, border, or status token.
+                    </p>
+                  </div>
+                  {settings.customTokens &&
+                    Object.keys(settings.customTokens).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void persistSettings({
+                            ...settings,
+                            customTokens: {},
+                          })
+                        }
+                        className="px-2.5 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-[11px] font-mono text-fluxon-muted hover:text-fluxon-text"
+                      >
+                        Reset Colors
+                      </button>
+                    )}
+                </div>
+
+                {(() => {
+                  const effective = resolveEffectiveTokens(settings, customThemes);
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {THEME_TOKEN_FIELDS.map((field) => {
+                        const currentVal = effective.tokens[field.key] ?? "#181b22";
+                        const hexVal = currentVal.startsWith("#")
+                          ? currentVal.slice(0, 7)
+                          : "#181b22";
+                        return (
+                          <div
+                            key={field.key}
+                            className="p-2 rounded bg-fluxon-surface border border-fluxon-border flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium text-fluxon-text truncate">
+                                {field.label}
+                              </div>
+                              <div className="text-[10px] font-mono text-fluxon-dim truncate">
+                                {field.group}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <input
+                                type="color"
+                                value={hexVal}
+                                onChange={(e) =>
+                                  void persistSettings({
+                                    ...settings,
+                                    customTokens: {
+                                      ...(settings.customTokens ?? {}),
+                                      [field.key]: e.target.value,
+                                    },
+                                  })
+                                }
+                                className="w-6 h-6 rounded border border-fluxon-border bg-transparent cursor-pointer p-0"
+                                title={`Pick ${field.label} color`}
+                              />
+                              <input
+                                type="text"
+                                value={currentVal}
+                                onChange={(e) =>
+                                  void persistSettings({
+                                    ...settings,
+                                    customTokens: {
+                                      ...(settings.customTokens ?? {}),
+                                      [field.key]: e.target.value,
+                                    },
+                                  })
+                                }
+                                className="w-20 px-1.5 py-0.5 rounded bg-fluxon-bg border border-fluxon-border text-[10px] font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Save / Export / Import Custom Theme */}

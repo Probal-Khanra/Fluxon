@@ -153,9 +153,10 @@ export function CodeEditor() {
               <div
                 key={tab.path}
                 onClick={() => setActiveTabPath(tab.path)}
-                onAuxClick={(e) => {
+                onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
+                    e.stopPropagation();
                     closeTab(tab.path);
                   }
                 }}

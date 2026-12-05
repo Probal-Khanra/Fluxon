@@ -138,6 +138,7 @@ export interface AppSettings {
   autoCheckUpdates: boolean;
   skippedUpdateVersion: string | null;
   hasSeenWelcomeCard: boolean;
+  customTokens?: Record<string, string>;
 }
 
 export interface ThemeDefinition {

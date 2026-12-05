@@ -135,6 +135,8 @@ pub struct AppSettings {
     pub skipped_update_version: Option<String>,
     #[serde(default)]
     pub has_seen_welcome_card: bool,
+    #[serde(default)]
+    pub custom_tokens: std::collections::HashMap<String, String>,
 }
 
 impl Default for AppSettings {
@@ -159,6 +161,7 @@ impl Default for AppSettings {
             auto_check_updates: true,
             skipped_update_version: None,
             has_seen_welcome_card: false,
+            custom_tokens: std::collections::HashMap::new(),
         }
     }
 }
