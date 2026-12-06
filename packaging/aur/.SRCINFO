@@ -1,6 +1,6 @@
 pkgbase = fluxon-bin
 	pkgdesc = Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython
-	pkgver = 1.5.1
+	pkgver = 1.5.2
 	pkgrel = 1
 	url = https://github.com/Probal-Khanra/Fluxon
 	arch = x86_64
@@ -14,7 +14,7 @@ pkgbase = fluxon-bin
 	conflicts = fluxon
 	options = !strip
 	options = !emptydirs
-	source_x86_64 = https://github.com/Probal-Khanra/Fluxon/releases/download/v1.5.1/Fluxon_1.5.1_amd64.deb
+	source_x86_64 = https://github.com/Probal-Khanra/Fluxon/releases/download/v1.5.2/Fluxon_1.5.2_amd64.deb
 	sha256sums_x86_64 = SKIP
 
 pkgname = fluxon-bin

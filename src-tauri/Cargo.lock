@@ -997,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "fluxon"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "mdns-sd",
  "reqwest 0.12.28",
