@@ -3,6 +3,7 @@ import {
   BookOpen,
   Cpu,
   Flame,
+  GitBranch,
   Keyboard,
   Search,
   Terminal,
@@ -15,8 +16,10 @@ interface DocsModalProps {
   onClose: () => void;
 }
 
+type ZoneId = "all" | "hub" | "editor" | "build" | "serial" | "hardware" | "git" | "shortcuts";
+
 interface DocSection {
-  id: string;
+  id: Exclude<ZoneId, "all">;
   title: string;
   icon: React.ComponentType<{ className?: string }>;
   summary: string;
@@ -32,7 +35,7 @@ const DOC_SECTIONS: DocSection[] = [
     id: "hub",
     title: "Hub & Examples",
     icon: BookOpen,
-    summary: "Project scaffolding, board templates, .ino import, and curated examples.",
+    summary: "Project scaffolding, 22 boards, .ino import, and 10 curated examples.",
     entries: [
       {
         name: "New Project Wizard (22 Boards)",
@@ -42,7 +45,7 @@ const DOC_SECTIONS: DocSection[] = [
       },
       {
         name: "Built-in Examples Browser",
-        where: "File > Examples... (or Ctrl+K)",
+        where: "WORKBENCH > FILE > Examples (Ctrl+K)",
         detail:
           "10 ready-to-flash C++ and MicroPython sketches (Blink, I2C Scanner, PWM Fade, ESP32 Wi-Fi WebServer, ESP-NOW, Deep Sleep, BLE Beacon, MicroPython Blink/I2C/Wi-Fi).",
       },
@@ -62,13 +65,13 @@ const DOC_SECTIONS: DocSection[] = [
     entries: [
       {
         name: "Sensor & Peripheral Code Generator",
-        where: "Edit > Sensor / Peripheral Generator... (or Ctrl+K)",
+        where: "WORKBENCH > GENERATE > Sensors",
         detail:
           "12 modules (BME280, SSD1306, MPU6050, DHT22, HC-SR04, WS2812B, DS18B20, BH1750, INA219, VL53L0X, Servo, Rotary Encoder). Auto-fills default pins from your board pinout JSON, optionally installs lib_deps, and inserts C++/MicroPython code at the cursor.",
       },
       {
         name: "Offline Hardware Snippet Vault",
-        where: "Edit > Insert Hardware Snippet...",
+        where: "WORKBENCH > GENERATE > Snippets",
         detail:
           "Quick-insert reusable non-blocking millis() timers, Wi-Fi reconnect helpers, and I2C/SPI boilerplate.",
       },
@@ -76,39 +79,33 @@ const DOC_SECTIONS: DocSection[] = [
         name: "clangd LSP & MicroPython Stubs",
         where: "Automatic in Editor",
         detail:
-          "Generates compile_commands.json for C/C++ IntelliSense and provides offline machine/network/time completions for MicroPython.",
+          "Generates compile_commands.json for C/C++ IntelliSense, provides offline machine/network/time completions, supports middle-click tab close, and auto-syncs light/dark editor themes.",
       },
     ],
   },
   {
     id: "build",
-    title: "Build, Flash & OTA",
+    title: "Build, Flash & Multi-Flash",
     icon: Flame,
-    summary: "PlatformIO builds, USB/OTA flashing, LittleFS upload, and snapshots.",
+    summary: "PlatformIO builds, USB/OTA flashing, Multi-Board Flash, and LittleFS.",
     entries: [
       {
         name: "Compile & Flash / MicroPython Run",
-        where: "Top Toolbar / Project Menu",
+        where: "Top Utility Bar",
         detail:
           "Auto-detects USB-UART ports by VID/PID, remembers your preferred port per project, and supports clickable file:line:col errors in Build Output.",
       },
       {
-        name: "Wireless OTA (mDNS)",
-        where: "Top Toolbar Port Selector",
+        name: "Multi-Board Synced Flashing",
+        where: "DEBUG & RELEASE > FLASH & DOCTOR > Multi-Flash",
         detail:
-          "Discovers _arduino._tcp.local devices on your LAN or accepts a manual IP + OTA password for wireless flashing.",
+          "Compiles once and flashes 2+ selected COM ports concurrently in parallel with per-port pass/fail results.",
       },
       {
-        name: "Filesystem Uploader (LittleFS / SPIFFS)",
-        where: "Tools > Filesystem Uploader (LittleFS)",
+        name: "Wireless OTA (mDNS) & LittleFS",
+        where: "Port Selector · WORKBENCH > HARDWARE > LittleFS",
         detail:
-          "1-click buildfs and uploadfs for web assets, JSON configs, or certificates stored in your project's data/ directory.",
-      },
-      {
-        name: "Firmware Snapshots & Clean ZIP",
-        where: "Project > Save/Restore Snapshot · File > Export Clean Project ZIP",
-        detail:
-          "Save .bin + config checkpoints before risky edits, or export a clean source archive excluding .pio build caches.",
+          "Discovers _arduino._tcp.local devices on your LAN or accepts a manual IP + OTA password, plus 1-click data/ buildfs & uploadfs.",
       },
     ],
   },
@@ -140,60 +137,80 @@ const DOC_SECTIONS: DocSection[] = [
   },
   {
     id: "hardware",
-    title: "Hardware Tools",
+    title: "Hardware & Diagnostics",
     icon: Cpu,
-    summary: "Pinouts, Pin Conflict Checker, Platform/Library Managers, and Diagnostics.",
+    summary: "Pinouts, Conflict Checker, Platform/Library Managers, Size Diff & Doctor.",
     entries: [
       {
         name: "Pin Conflict & Boot Hazard Checker",
-        where: "Tools > Check Pin Conflicts (or Ctrl+K)",
+        where: "WORKBENCH > HARDWARE > Conflicts",
         detail:
           "Scans project source files against your board's pinout JSON to catch duplicate pin usage, boot strapping hazards, and input-only OUTPUT errors with clickable Monaco jumps.",
       },
       {
         name: "Pinout Viewer & Custom Board Builder",
-        where: "Tools > Pinout Viewer",
+        where: "WORKBENCH > HARDWARE > Pinouts",
         detail:
-          "Zoom/pan interactive board diagrams, filter by I2C/SPI/UART/ADC/PWM/Strapping, or design custom boards saved to ~/.fluxon/custom-boards.json.",
+          "18 built-in zoom/pan board diagrams, bus filters (I2C/SPI/UART/ADC/PWM/Strapping), and a visual custom board creator saved to ~/.fluxon/custom-boards.json.",
       },
       {
         name: "Platform / Core Manager & Library Manager",
-        where: "Tools > Platform / Core Manager · Tools > Library Manager",
+        where: "WORKBENCH > HARDWARE > Platforms / Libraries",
         detail:
           "Install/update PlatformIO MCU platforms (espressif32, ststm32, raspberrypi, teensy, renesas-ra, etc.) and manage project lib_deps.",
       },
       {
-        name: "Crash Decoder, Memory Map, Calculators & Doctor",
-        where: "Tools Menu",
+        name: "Memory Size Diff, Crash Decoder & Doctor",
+        where: "DEBUG & RELEASE > ANALYZE",
         detail:
-          "Decode ESP32 Guru Meditation backtraces, inspect ELF Flash/RAM symbol sizes, run Ohm/Divider/LED/RC calculators, and diagnose USB drivers or Linux dialout/uucp permissions.",
+          "Pin any build baseline in Memory Map to inspect Flash/RAM +Δ/-Δ symbol deltas, decode ESP32 backtraces, run Hardware Calculators, or diagnose USB/Linux permissions.",
+      },
+    ],
+  },
+  {
+    id: "git",
+    title: "Git, Diff & Snapshots",
+    icon: GitBranch,
+    summary: "Explorer status badges, side-by-side Monaco DiffEditor, snapshots, and ZIP export.",
+    entries: [
+      {
+        name: "Built-In Git Panel & Diff Viewer",
+        where: "Explorer · DEBUG & RELEASE > GIT & RELEASE > Git & Diff",
+        detail:
+          "Shows M/U/A/D badges in Explorer, lets you stage/unstage, commit, push, and click any file to view a side-by-side Monaco DiffEditor.",
+      },
+      {
+        name: "Firmware Snapshots & Clean ZIP",
+        where: "DEBUG & RELEASE > GIT & RELEASE",
+        detail:
+          "Save .bin + config checkpoints before risky edits, or export a clean source archive excluding .pio build caches.",
       },
     ],
   },
   {
     id: "shortcuts",
-    title: "Shortcuts & Modes",
+    title: "Themes, Ribbon & Shortcuts",
     icon: Keyboard,
-    summary: "Keyboard shortcuts, Lite Mode, themes, and dockable workspace.",
+    summary: "Per-part theme color customizer, faded light themes, 2-tab Ribbon, and shortcuts.",
     entries: [
       {
-        name: "Global Shortcuts",
-        where: "Anywhere in Workspace",
+        name: "Per-Part Theme Customizer & Faded Light Themes",
+        where: "Settings Gear > Theme Studio",
         detail:
-          "Ctrl+K / Ctrl+Shift+P: Command Palette · Ctrl+S: Save · Ctrl+B: Toggle Explorer · Ctrl+`: Toggle Bottom Panel · Ctrl+=/-/0: Zoom.",
+          "Customize every UI color token individually or pick eye-friendly faded light themes (Warm Paper, Soft Mist, Sage Daylight) and dark themes (Tokyo Night, Catppuccin Mocha, Forest Pine).",
       },
       {
-        name: "Lite Mode & Appearance",
-        where: "Settings Modal",
+        name: "Global Shortcuts & Toolbar Style",
+        where: "Anywhere · Settings > Performance & Dev",
         detail:
-          "Enable Lite Mode on low-RAM laptops to suspend background LSP indexing, switch built-in/custom themes, and customize editor fonts.",
+          "Ctrl+K: Command Palette · Ctrl+S: Save · Ctrl+B: Explorer · Ctrl+`: Bottom Drawer · Middle-Click: Close Tabs · Toggle Ribbon vs Classic in Settings.",
       },
     ],
   },
 ];
 
 export function DocsModal({ isOpen, onClose }: DocsModalProps) {
-  const [activeSectionId, setActiveSectionId] = useState(DOC_SECTIONS[0].id);
+  const [activeSectionId, setActiveSectionId] = useState<Exclude<ZoneId, "all">>("hub");
   const [search, setSearch] = useState("");
 
   const filteredSections = useMemo(() => {
@@ -218,22 +235,22 @@ export function DocsModal({ isOpen, onClose }: DocsModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div className="w-full max-w-4xl bg-fluxon-surface border border-fluxon-border rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[86vh]">
+      <div className="w-full max-w-5xl bg-fluxon-surface border border-fluxon-border rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
         <div className="px-5 py-3.5 border-b border-fluxon-border flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-4 h-4 text-fluxon-accent" />
             <h2 className="text-sm font-semibold text-fluxon-text">
-              Fluxon Documentation &amp; Tools Guide
+              Fluxon Visual Guide &amp; Documentation
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative w-60">
+            <div className="relative w-64">
               <Search className="w-3.5 h-3.5 text-fluxon-dim absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search any tool or feature..."
+                placeholder="Search any tool, board, or shortcut..."
                 className="w-full h-7 pl-8 pr-2.5 rounded bg-fluxon-bg border border-fluxon-border text-xs text-fluxon-text focus:outline-none focus:border-fluxon-accent"
               />
             </div>
@@ -247,7 +264,71 @@ export function DocsModal({ isOpen, onClose }: DocsModalProps) {
           </div>
         </div>
 
-        <div className="flex-1 grid grid-cols-12 overflow-hidden min-h-[380px]">
+        {/* Interactive Mini Workspace Map */}
+        <div className="px-4 py-2.5 border-b border-fluxon-border bg-fluxon-bg/60">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-fluxon-dim mb-1.5">
+            Click a Workspace Region to Jump to Its Tools
+          </div>
+          <div className="grid grid-cols-12 gap-1.5 text-[10px] font-mono">
+            <button
+              type="button"
+              onClick={() => setActiveSectionId("hub")}
+              className={`col-span-12 px-2.5 py-1.5 rounded border text-left transition-colors ${
+                activeSection?.id === "hub"
+                  ? "border-fluxon-accent bg-fluxon-accent/15 text-fluxon-text"
+                  : "border-fluxon-border bg-fluxon-surface text-fluxon-muted hover:text-fluxon-text"
+              }`}
+            >
+              TOP RIBBON (WORKBENCH | DEBUG &amp; RELEASE · Examples · Conflicts · Port · Compile · Flash)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSectionId("git")}
+              className={`col-span-3 px-2.5 py-2 rounded border text-left transition-colors ${
+                activeSection?.id === "git"
+                  ? "border-fluxon-accent bg-fluxon-accent/15 text-fluxon-text"
+                  : "border-fluxon-border bg-fluxon-surface text-fluxon-muted hover:text-fluxon-text"
+              }`}
+            >
+              EXPLORER &amp; GIT
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSectionId("editor")}
+              className={`col-span-5 px-2.5 py-2 rounded border text-left transition-colors ${
+                activeSection?.id === "editor"
+                  ? "border-fluxon-accent bg-fluxon-accent/15 text-fluxon-text"
+                  : "border-fluxon-border bg-fluxon-surface text-fluxon-muted hover:text-fluxon-text"
+              }`}
+            >
+              MONACO EDITOR + SENSOR GEN
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSectionId("hardware")}
+              className={`col-span-4 px-2.5 py-2 rounded border text-left transition-colors ${
+                activeSection?.id === "hardware"
+                  ? "border-fluxon-accent bg-fluxon-accent/15 text-fluxon-text"
+                  : "border-fluxon-border bg-fluxon-surface text-fluxon-muted hover:text-fluxon-text"
+              }`}
+            >
+              RIGHT DOCK (Pinouts · Libs · Size Diff)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSectionId("serial")}
+              className={`col-span-12 px-2.5 py-1.5 rounded border text-left transition-colors ${
+                activeSection?.id === "serial"
+                  ? "border-fluxon-accent bg-fluxon-accent/15 text-fluxon-text"
+                  : "border-fluxon-border bg-fluxon-surface text-fluxon-muted hover:text-fluxon-text"
+              }`}
+            >
+              BOTTOM DRAWER (Build Output · Dual Serial Monitor · Live Plotter)
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 grid grid-cols-12 overflow-hidden min-h-[340px]">
           <div className="col-span-4 border-r border-fluxon-border bg-fluxon-bg/40 overflow-y-auto p-2 space-y-1">
             {filteredSections.map((sec) => {
               const Icon = sec.icon;

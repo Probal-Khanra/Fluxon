@@ -13,7 +13,12 @@ src-tauri/target/
 
 # Sidecar binaries (downloaded during CI or local setup)
 src-tauri/binaries/*.exe
+src-tauri/binaries/uv-*
+
+# Local-only personal tracker
+ROADMAP.html
 
 # OS & editor files
 .DS_Store
 Thumbs.db
+.vscode/
