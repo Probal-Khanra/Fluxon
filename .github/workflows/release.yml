@@ -180,6 +180,11 @@ jobs:
               chmod +x "$UV_TARGET"
             fi
           done
+          lipo -create \
+            src-tauri/binaries/uv-aarch64-apple-darwin \
+            src-tauri/binaries/uv-x86_64-apple-darwin \
+            -output src-tauri/binaries/uv-universal-apple-darwin
+          chmod +x src-tauri/binaries/uv-universal-apple-darwin
 
       - name: Build and publish Universal macOS Tauri release
         uses: tauri-apps/tauri-action@v0
