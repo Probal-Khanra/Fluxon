@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fluxon v1.5.1 — Visual Feature &amp; Tool Guide</title>
+  <title>Fluxon v1.5.1 — Visual Feature Guide</title>
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <style>
@@ -16,6 +16,13 @@
       --text: #14161a;
       --muted: #525866;
       --accent: #d93829;
+      --accent-hover: #b82b1e;
+      --ide-bg: #0c0d10;
+      --ide-panel: #111318;
+      --ide-elevated: #181b22;
+      --ide-border: rgba(255, 255, 255, 0.08);
+      --ide-text: #f1f3f8;
+      --ide-muted: #8b92a5;
       color-scheme: light;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -24,100 +31,202 @@
       color: var(--text);
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.55;
-      padding: 24px;
     }
+    a { color: inherit; text-decoration: none; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .wrap { max-inline-size: 1080px; margin-inline: auto; }
+    .wrap { max-inline-size: 1080px; margin-inline: auto; padding-inline: 24px; }
 
-    .hero {
+    /* Header */
+    .site-header {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 30;
+      background: rgba(250, 249, 246, 0.92);
+      backdrop-filter: blur(10px);
+      border-block-end: 1px solid var(--border);
+    }
+    .header-inner {
+      min-block-size: 64px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding-block-end: 18px;
-      border-block-end: 1px solid var(--border);
-      margin-block-end: 20px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-    .brand p { font-size: 13px; color: var(--muted); }
-    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .back-link {
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a[aria-current="page"] { color: var(--text); font-weight: 600; }
+    @media (max-width: 640px) { .nav-links .hide-sm { display: none; } }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 13px;
+      border-radius: 6px;
       font-size: 13px;
       font-weight: 600;
-      color: var(--text);
-      padding: 7px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border-strong);
-      background: var(--card);
-      text-decoration: none;
+      background: var(--accent);
+      color: #fff;
     }
-    .back-link:hover { background: var(--surface); }
+    .btn:hover { background: var(--accent-hover); }
+
+    /* Page Head */
+    .page-head {
+      padding-block: 36px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .page-head h1 { font-size: clamp(26px, 4vw, 36px); font-weight: 800; letter-spacing: -0.02em; }
+    .page-head p { font-size: 15px; color: var(--muted); margin-block-start: 4px; }
     .search {
       background: var(--card);
       border: 1px solid var(--border-strong);
       color: var(--text);
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: 6px;
       font-size: 13px;
       font-family: "JetBrains Mono", Consolas, monospace;
-      inline-size: 250px;
+      inline-size: min(100%, 280px);
     }
 
-    .map-card {
+    /* Realistic Mini Fluxon IDE Map */
+    .map-shell {
       background: var(--card);
       border: 1px solid var(--border-strong);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 16px;
-      margin-block-end: 20px;
+      margin-block-end: 22px;
+      box-shadow: 0 12px 32px rgba(20, 22, 26, 0.06);
     }
-    .section-label {
+    .map-label {
       font-size: 11px;
       font-family: "JetBrains Mono", monospace;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
       margin-block-end: 10px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
     }
-    .ide-mock {
-      border: 1px solid var(--border-strong);
+    .ide-frame {
+      background: var(--ide-bg);
+      color: var(--ide-text);
       border-radius: 8px;
+      border: 1px solid #262c3d;
       overflow: hidden;
-      background: var(--bg);
-      display: grid;
-      grid-template-rows: auto 1fr auto;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 11px;
     }
-    .zone-btn {
-      border: 1px solid transparent;
+    .zone {
+      width: 100%;
+      border: 2px solid transparent;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
       cursor: pointer;
       transition: background-color 0.15s ease, border-color 0.15s ease;
-      text-align: left;
-      color: var(--text);
-      font-family: "JetBrains Mono", monospace;
-      font-size: 11px;
-      background: transparent;
     }
-    .zone-btn:hover { background: rgba(217, 56, 41, 0.06); }
-    .zone-btn.active { border-color: var(--accent); background: rgba(217, 56, 41, 0.1); }
-    .mock-top {
-      background: var(--surface);
-      border-block-end: 1px solid var(--border);
-      padding: 10px 14px;
-    }
-    .mock-mid {
-      display: grid;
-      grid-template-columns: 200px 1fr 240px;
-      min-block-size: 130px;
-    }
-    @media (max-width: 780px) { .mock-mid { grid-template-columns: 1fr; } }
-    .mock-left { background: var(--card); border-inline-end: 1px solid var(--border); padding: 12px; }
-    .mock-center { background: var(--bg); padding: 14px; }
-    .mock-right { background: var(--card); border-inline-start: 1px solid var(--border); padding: 12px; }
-    .mock-bot { background: var(--surface); border-block-start: 1px solid var(--border); padding: 10px 14px; }
-    .zone-sub { display: block; font-size: 11px; color: var(--muted); font-family: "Inter", sans-serif; margin-block-start: 3px; }
+    .zone:hover { background: rgba(239, 68, 68, 0.08); }
+    .zone.active { border-color: #ef4444; background: rgba(239, 68, 68, 0.14); }
 
-    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 16px; }
+    .ide-top {
+      background: var(--ide-panel);
+      border-block-end: 1px solid var(--ide-border);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ide-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ide-chip {
+      background: var(--ide-elevated);
+      border: 1px solid var(--ide-border);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      color: var(--ide-muted);
+    }
+    .ide-cta {
+      background: #ef4444;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .ide-tabs {
+      display: flex;
+      gap: 12px;
+      font-size: 10px;
+      color: var(--ide-muted);
+      border-block-start: 1px solid var(--ide-border);
+      padding-block-start: 5px;
+    }
+    .ide-tabs .tab-on {
+      color: #fff;
+      border-block-end: 2px solid #ef4444;
+      padding-block-end: 2px;
+    }
+
+    .ide-mid {
+      display: grid;
+      grid-template-columns: 185px 1fr 220px;
+      min-block-size: 150px;
+    }
+    @media (max-width: 780px) { .ide-mid { grid-template-columns: 1fr; } }
+    .ide-explorer {
+      background: var(--ide-panel);
+      border-inline-end: 1px solid var(--ide-border);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ide-editor {
+      background: var(--ide-bg);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ide-dock {
+      background: var(--ide-panel);
+      border-inline-start: 1px solid var(--ide-border);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ide-bot {
+      background: var(--ide-panel);
+      border-block-start: 1px solid var(--ide-border);
+      padding: 9px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .zone-title { font-size: 10px; font-weight: 700; color: #fff; letter-spacing: 0.05em; }
+    .file-row { font-size: 10px; color: var(--ide-muted); display: flex; justify-content: space-between; }
+    .git-m { color: #f59e0b; font-weight: 700; }
+    .git-u { color: #22c55e; font-weight: 700; }
+    .code-line { font-size: 10px; color: #94a3b8; }
+    .kw { color: #f87171; }
+    .fn { color: #38bdf8; }
+
+    /* Filter Pills */
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 18px; }
     .pill {
       background: var(--card);
       border: 1px solid var(--border-strong);
@@ -135,9 +244,10 @@
       font-weight: 600;
     }
 
+    /* Tool Cards */
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
       gap: 14px;
     }
     .card {
@@ -175,51 +285,105 @@
     .bullets { list-style: none; display: flex; flex-direction: column; gap: 4px; }
     .bullets li { font-size: 12px; color: var(--text); padding-inline-start: 12px; position: relative; }
     .bullets li::before { content: "•"; color: var(--accent); position: absolute; inset-inline-start: 0; }
+
+    /* Shortcuts Strip */
+    .shortcuts {
+      margin-block: 28px 44px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sc-item { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+    kbd {
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="hero">
-      <div class="brand">
-        <svg width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a href="index.html" class="brand">
+        <svg width="24" height="24" viewBox="0 0 36 36" fill="none" aria-hidden="true">
           <path d="M16.5 3.5L5.5 9.8V26.2L16.5 32.5V25.2L11.5 22.3V13.7L16.5 10.8V3.5Z" fill="#14161a"/>
           <path d="M19.5 3.5L30.5 9.8V26.2L19.5 32.5V25.2L24.5 22.3V13.7L19.5 10.8V3.5Z" fill="#d93829"/>
         </svg>
-        <div>
-          <h1>Fluxon v1.5.1 — Visual Feature Guide</h1>
-          <p>Click any region on the Workspace Map to inspect its tools.</p>
-        </div>
-      </div>
-      <div class="controls">
-        <a href="index.html" class="back-link">&larr; Home</a>
-        <input id="searchInput" class="search" type="text" placeholder="Search tools or boards..." aria-label="Search tools or boards" />
-      </div>
-    </header>
+        <span>Fluxon</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html" class="hide-sm">Home</a>
+        <a href="guide.html" aria-current="page">Visual Guide</a>
+        <a href="community.html">Community</a>
+        <a href="https://github.com/Probal-Khanra/Fluxon" target="_blank" rel="noreferrer" class="hide-sm">GitHub</a>
+        <a href="index.html#download" class="btn">Download</a>
+      </nav>
+    </div>
+  </header>
 
-    <section class="map-card">
-      <div class="section-label">Interactive Workspace Map</div>
-      <div class="ide-mock">
-        <button type="button" class="zone-btn mock-top" data-zone="ribbon">
-          <span>TOP RIBBON (WORKBENCH | DEBUG &amp; RELEASE · Port · Env · Compile · Flash)</span>
-          <span class="zone-sub">Examples, Sensor Wizard, Pin Conflict Checker, Ctrl+K Command Palette, Settings</span>
+  <main class="wrap">
+    <section class="page-head">
+      <div>
+        <h1>Visual Feature Guide</h1>
+        <p>Click any region inside the Fluxon workspace below to inspect its tools.</p>
+      </div>
+      <input id="searchInput" class="search" type="text" placeholder="Search tool, board, or shortcut..." aria-label="Search tools" />
+    </section>
+
+    <section class="map-shell">
+      <div class="map-label">
+        <span>Interactive Fluxon Workspace Map</span>
+        <span>Click any panel to filter tools</span>
+      </div>
+      <div class="ide-frame">
+        <button type="button" class="zone ide-top" data-zone="ribbon">
+          <div class="ide-top-row">
+            <span><strong>Fluxon</strong> · <span class="ide-chip">blink-firmware · esp32dev</span></span>
+            <span><span class="ide-chip">Ctrl+K</span> <span class="ide-chip">COM4</span> <span class="ide-chip">Compile</span> <span class="ide-cta">⚡ Flash</span> <span class="ide-chip">?</span> <span class="ide-chip">⚙</span></span>
+          </div>
+          <div class="ide-tabs">
+            <span class="tab-on">WORKBENCH</span>
+            <span>DEBUG &amp; RELEASE</span>
+            <span style="margin-inline-start:auto;">FILE ▾ · GENERATE ▾ · HARDWARE · WORKSPACE ▾</span>
+          </div>
         </button>
-        <div class="mock-mid">
-          <button type="button" class="zone-btn mock-left" data-zone="explorer">
-            <span>EXPLORER &amp; GIT</span>
-            <span class="zone-sub">Project tree, M/U/A/D Git badges, MicroPython board files</span>
+
+        <div class="ide-mid">
+          <button type="button" class="zone ide-explorer" data-zone="explorer">
+            <span class="zone-title">EXPLORER</span>
+            <span class="file-row"><span>src/main.cpp</span><span class="git-m">M</span></span>
+            <span class="file-row"><span>platformio.ini</span><span class="git-u">U</span></span>
+            <span class="file-row"><span>data/index.html</span><span></span></span>
           </button>
-          <button type="button" class="zone-btn mock-center" data-zone="editor">
-            <span>MONACO EDITOR</span>
-            <span class="zone-sub">clangd C++ IntelliSense, MicroPython stubs, middle-click close tabs</span>
+
+          <button type="button" class="zone ide-editor" data-zone="editor">
+            <span class="zone-title">MONACO EDITOR · main.cpp ×</span>
+            <span class="code-line"><span class="kw">#include</span> &lt;Arduino.h&gt;</span>
+            <span class="code-line"><span class="kw">void</span> <span class="fn">setup</span>() { Serial.<span class="fn">begin</span>(115200); }</span>
+            <span class="code-line"><span class="kw">void</span> <span class="fn">loop</span>() { <span class="fn">delay</span>(1000); }</span>
           </button>
-          <button type="button" class="zone-btn mock-right" data-zone="dock">
-            <span>RIGHT TOOL DOCK</span>
-            <span class="zone-sub">Pinouts, Libraries, Platforms, Git &amp; Diff, Size Diff, Crash Decoder, LittleFS</span>
+
+          <button type="button" class="zone ide-dock" data-zone="dock">
+            <span class="zone-title">RIGHT TOOL DOCK</span>
+            <span class="ide-chip">Pinouts · Libraries · Platforms</span>
+            <span class="ide-chip">Git &amp; Diff · Size Diff · Crash</span>
+            <span class="ide-chip">LittleFS · Calculators</span>
           </button>
         </div>
-        <button type="button" class="zone-btn mock-bot" data-zone="terminal">
-          <span>BOTTOM DRAWER (Build Output · Dual Serial Monitor · Live Plotter)</span>
-          <span class="zone-sub">Clickable file:line errors, timestamps, ASCII/HEX, .log capture, Quick-Send Macros</span>
+
+        <button type="button" class="zone ide-bot" data-zone="terminal">
+          <span><strong>BOTTOM DRAWER:</strong> Build Output · Serial Monitor (Dual) · Serial Plotter</span>
+          <span class="ide-chip">Timestamps · HEX · .log · Quick-Send Macros</span>
         </button>
       </div>
     </section>
@@ -233,8 +397,16 @@
       <button type="button" class="pill" data-zone="terminal">Serial &amp; Plotter</button>
     </div>
 
-    <main class="grid" id="cardGrid"></main>
-  </div>
+    <section class="grid" id="cardGrid"></section>
+
+    <section class="shortcuts" aria-label="Keyboard Shortcuts">
+      <div class="sc-item"><kbd>Ctrl+K</kbd> Command Palette</div>
+      <div class="sc-item"><kbd>Ctrl+S</kbd> Save File</div>
+      <div class="sc-item"><kbd>Ctrl+B</kbd> Toggle Explorer</div>
+      <div class="sc-item"><kbd>Ctrl+`</kbd> Toggle Bottom Drawer</div>
+      <div class="sc-item"><kbd>Middle-Click</kbd> Close Editor / Dock Tab</div>
+    </section>
+  </main>
 
   <script>
     const TOOLS = [
@@ -398,14 +570,14 @@
       document.querySelectorAll(".pill").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.zone === activeZone);
       });
-      document.querySelectorAll(".zone-btn").forEach((btn) => {
+      document.querySelectorAll(".zone").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.zone === activeZone);
       });
     }
 
-    document.querySelectorAll(".pill, .zone-btn").forEach((btn) => {
+    document.querySelectorAll(".pill, .zone").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activeZone = btn.dataset.zone === activeZone && btn.classList.contains("zone-btn") ? "all" : btn.dataset.zone;
+        activeZone = btn.dataset.zone === activeZone && btn.classList.contains("zone") ? "all" : btn.dataset.zone;
         render();
       });
     });
