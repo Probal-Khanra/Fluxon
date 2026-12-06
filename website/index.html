@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fluxon — Zero-Bloat Embedded Systems IDE</title>
+  <meta name="description" content="Native Rust + Tauri v2 embedded IDE for ESP32, STM32, Arduino, RP2040, and MicroPython. Built-in Pinouts, Dual Serial Monitor, Plotter, Sensor Generator, and OTA." />
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --panel: #111318;
+      --elevated: #181b22;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f1f3f8;
+      --muted: #8b92a5;
+      --dim: #565c6e;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --green: #22c55e;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Navbar */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(12, 13, 16, 0.86);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .nav-links { display: flex; align-items: center; gap: 18px; font-size: 13px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: 0.15s;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ghost { background: var(--panel); border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { background: var(--elevated); }
+
+    /* Hero */
+    .hero { padding: 64px 0 42px; text-align: center; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 11px;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      margin-bottom: 18px;
+    }
+    .hero h1 {
+      font-size: clamp(32px, 5vw, 52px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      max-width: 780px;
+      margin: 0 auto 16px;
+    }
+    .hero p {
+      font-size: 16px;
+      color: var(--muted);
+      max-width: 640px;
+      margin: 0 auto 28px;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 38px; }
+    .shot {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+      background: var(--panel);
+    }
+    .shot img { width: 100%; display: block; }
+
+    /* Features */
+    .section { padding: 48px 0; }
+    .section-head { margin-bottom: 24px; }
+    .section-head h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .section-head p { font-size: 14px; color: var(--muted); margin-top: 4px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .card h3 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .card p { font-size: 13px; color: var(--muted); }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-family: "JetBrains Mono", monospace;
+      color: var(--blue);
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    /* Downloads */
+    .dl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .dl-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dl-card h3 { font-size: 15px; font-weight: 600; }
+    .dl-card p { font-size: 12px; color: var(--muted); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0;
+      margin-top: 32px;
+      font-size: 12px;
+      color: var(--dim);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap nav-inner">
+      <a href="#" class="brand">
+        <svg width="24" height="24" viewBox="0 0 36 36" fill="none">
+          <path d="M16.5 3.5L5.5 9.8V26.2L16.5 32.5V25.2L11.5 22.3V13.7L16.5 10.8V3.5Z" fill="#FAFAFA"/>
+          <path d="M19.5 3.5L30.5 9.8V26.2L19.5 32.5V25.2L24.5 22.3V13.7L19.5 10.8V3.5Z" fill="#EF4444"/>
+        </svg>
+        <span>Fluxon IDE</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="guide.html">Visual Guide</a>
+        <a href="#download">Download</a>
+        <a href="https://github.com/Probal-Khanra/Fluxon" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="pill">v1.5.1 · Windows · macOS Universal · Linux</div>
+      <h1>Zero-bloat native IDE for ESP32, STM32, Arduino &amp; MicroPython.</h1>
+      <p>
+        Built with Rust + Tauri v2. Automatic isolated Python/PlatformIO setup via <code>uv</code>,
+        interactive board pinouts, Dual Serial Monitor, Live Plotter, Sensor Code Generator, and Git Diff — without Electron bloat.
+      </p>
+      <div class="cta-row">
+        <a href="#download" class="btn btn-primary">Download v1.5.1</a>
+        <a href="guide.html" class="btn btn-ghost">Interactive Visual Guide</a>
+        <a href="https://github.com/Probal-Khanra/Fluxon" target="_blank" rel="noreferrer" class="btn btn-ghost">View on GitHub</a>
+      </div>
+      <div class="shot">
+        <img src="assets/workspace.jpg" alt="Fluxon IDE Workspace" />
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="section-head">
+        <h2>Everything Built In — Zero Extension Hunt</h2>
+        <p>Designed for fast iteration on both high-end workstations and older laptops (with Lite Mode).</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <span class="badge">22 Boards + 18 Pinouts</span>
+          <h3>Interactive Pinouts &amp; Conflict Checker</h3>
+          <p>Zoomable pinout diagrams, Visual Custom Board Builder, and automatic source scanning for pin collisions &amp; boot strapping hazards.</p>
+        </div>
+        <div class="card">
+          <span class="badge">Code Generation</span>
+          <h3>12-Module Sensor Driver Wizard</h3>
+          <p>Auto-fills I2C, GPIO, and PWM pins from your board's pinout JSON for BME280, OLED, MPU6050, DHT22, NeoPixel, Servo, and more.</p>
+        </div>
+        <div class="card">
+          <span class="badge">Serial &amp; Telemetry</span>
+          <h3>Dual Serial Monitor &amp; Live Plotter</h3>
+          <p>Watch two COM ports side-by-side, capture <code>.log</code> files, inspect ASCII/HEX, use Quick-Send Macros, and graph multi-channel data.</p>
+        </div>
+        <div class="card">
+          <span class="badge">Flashing &amp; OTA</span>
+          <h3>USB, Wireless OTA &amp; Multi-Board Flash</h3>
+          <p>Auto-detects USB-UART chips, discovers <code>_arduino._tcp.local</code> OTA devices, uploads LittleFS, and flashes 2+ boards in parallel.</p>
+        </div>
+        <div class="card">
+          <span class="badge">Diagnostics &amp; Git</span>
+          <h3>Size Diff, Crash Decoder &amp; Git Diff</h3>
+          <p>Track Flash/RAM byte deltas per symbol, decode ESP32 backtraces, and stage/commit/diff right inside Fluxon.</p>
+        </div>
+        <div class="card">
+          <span class="badge">Customizable</span>
+          <h3>Per-Part Theme Studio &amp; Faded Light Themes</h3>
+          <p>Customize every UI color token or pick eye-friendly faded light themes (Warm Paper, Soft Mist, Sage Daylight) with auto-synced Monaco.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="section-head">
+        <h2>Download Fluxon v1.5.1</h2>
+        <p>Free and open-source (MIT License). Checksums included on every GitHub Release.</p>
+      </div>
+      <div class="dl-grid">
+        <div class="dl-card">
+          <div>
+            <h3>Windows (x64)</h3>
+            <p>Standalone <code>.exe</code> (NSIS) and <code>.msi</code> installers for Windows 10 / 11.</p>
+          </div>
+          <a href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Get Windows Installer</a>
+        </div>
+        <div class="dl-card">
+          <div>
+            <h3>macOS (Universal)</h3>
+            <p>Universal <code>.dmg</code> supporting both Apple Silicon (M1–M4) and Intel Macs.</p>
+          </div>
+          <a href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Get macOS .dmg</a>
+        </div>
+        <div class="dl-card">
+          <div>
+            <h3>Linux (deb / rpm / AppImage)</h3>
+            <p>Packages for Ubuntu, Debian, Mint, Fedora, and Arch / Artix / EndeavourOS.</p>
+          </div>
+          <a href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Get Linux Package</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Fluxon IDE · MIT License · Built by Probal Khanra</span>
+      <span><a href="guide.html">Visual Guide</a> · <a href="https://probal.dpdns.org" target="_blank" rel="noreferrer">Portfolio</a></span>
+    </footer>
+  </main>
+</body>
+</html>
