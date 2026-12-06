@@ -17,6 +17,7 @@ import type {
   FluxonError,
   GitDiffResult,
   GitRepoStatus,
+  HardwarePack,
   InstalledLibraryGroup,
   LibrarySearchResult,
   MemoryAnalysis,
@@ -309,6 +310,19 @@ export const tauriApi = {
     stop: () => invoke<void>("lsp_stop"),
     onMessage: (handler: (payload: string) => void): Promise<UnlistenFn> =>
       listen<string>("lsp-message", (event) => handler(event.payload)),
+  },
+
+  packs: {
+    list: () => invoke<HardwarePack[]>("list_hardware_packs"),
+    install: (packJson: string) =>
+      invoke<HardwarePack>("install_hardware_pack", { packJson }),
+    delete: (packId: string) =>
+      invoke<void>("delete_hardware_pack", { packId }),
+  },
+
+  community: {
+    fetchRegistry: (url: string) =>
+      invoke<string>("fetch_community_registry", { url }),
   },
 
   dialogs: {

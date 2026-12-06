@@ -5,8 +5,10 @@ import { SENSOR_RECIPES, type SensorRecipe } from "@/data/sensorRecipes";
 import {
   extractDefaultBoardPins,
   resolveBoardPinout,
+  type DefaultBoardPins,
 } from "@/services/boardPinouts";
 import { useProjectStore } from "@/store/useProjectStore";
+import type { HardwarePack } from "@/types";
 
 interface SensorWizardModalProps {
   isOpen: boolean;
@@ -20,6 +22,7 @@ export function SensorWizardModal({ isOpen, onClose }: SensorWizardModalProps) {
   const insertCodeAtCursor = useProjectStore((s) => s.insertCodeAtCursor);
 
   const [boardId, setBoardId] = useState<string | undefined>(undefined);
+  const [packRecipes, setPackRecipes] = useState<SensorRecipe[]>([]);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(SENSOR_RECIPES[0].id);
   const [paramValues, setParamValues] = useState<Record<string, string>>({});
@@ -43,19 +46,60 @@ export function SensorWizardModal({ isOpen, onClose }: SensorWizardModalProps) {
     };
   }, [isOpen, projectPath, projectMode]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    tauriApi.packs
+      .list()
+      .then((packs: HardwarePack[]) => {
+        const converted: SensorRecipe[] = [];
+        for (const pack of packs) {
+          for (const s of pack.sensors) {
+            converted.push({
+              id: s.id,
+              name: s.name,
+              category: (s.category as SensorRecipe["category"]) || "Environmental",
+              bus: (s.bus as SensorRecipe["bus"]) || "GPIO",
+              description: `${s.description} (${pack.name})`,
+              libDep: s.libDep,
+              params: s.params.map((p) => ({
+                key: p.key,
+                label: p.label,
+                boardDefault: p.boardDefault as keyof DefaultBoardPins | undefined,
+                literalDefault: p.literalDefault,
+              })),
+              generate: (kind, vals) => {
+                const tpl =
+                  kind === "micropython" && s.mpyTemplate
+                    ? s.mpyTemplate
+                    : s.cppTemplate;
+                return tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vals[k] ?? "");
+              },
+            });
+          }
+        }
+        setPackRecipes(converted);
+      })
+      .catch(() => setPackRecipes([]));
+  }, [isOpen]);
+
+  const allRecipes = useMemo(
+    () => [...SENSOR_RECIPES, ...packRecipes],
+    [packRecipes]
+  );
+
   const defaultPins = useMemo(() => extractDefaultBoardPins(boardId), [boardId]);
   const boardPinout = useMemo(() => resolveBoardPinout(boardId), [boardId]);
 
   const filteredRecipes = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return SENSOR_RECIPES;
-    return SENSOR_RECIPES.filter(
+    if (!q) return allRecipes;
+    return allRecipes.filter(
       (r) =>
         r.name.toLowerCase().includes(q) ||
         r.description.toLowerCase().includes(q) ||
         r.bus.toLowerCase().includes(q)
     );
-  }, [search]);
+  }, [search, allRecipes]);
 
   const selected: SensorRecipe =
     filteredRecipes.find((r) => r.id === selectedId) ??

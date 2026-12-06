@@ -200,6 +200,12 @@ const DOC_SECTIONS: DocSection[] = [
           "Customize every UI color token individually or pick eye-friendly faded light themes (Warm Paper, Soft Mist, Sage Daylight) and dark themes (Tokyo Night, Catppuccin Mocha, Forest Pine).",
       },
       {
+        name: "Community Themes & JSON Hardware Packs",
+        where: "Settings Gear > Community & Packs",
+        detail:
+          "1-click install community themes and JSON sensor packs from fluxon.probal.dpdns.org, or click Import .json Pack to load your own custom sensor templates into the Sensor Wizard.",
+      },
+      {
         name: "Global Shortcuts & Toolbar Style",
         where: "Anywhere · Settings > Performance & Dev",
         detail:

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "lora-sx1278-pack",
+    "name": "LoRa SX1278 / RFM95 Wireless Pack",
+    "author": "Fluxon Community",
+    "version": "1.0.0",
+    "description": "Adds LoRa SX1278 / RFM95 long-range radio sender/receiver templates to the Sensor Generator.",
+    "sensors": [
+      {
+        "id": "pack-lora-sx1278",
+        "name": "LoRa SX1278 / RFM95 Transceiver",
+        "category": "Actuators & Input",
+        "bus": "GPIO",
+        "description": "Long-range sub-GHz SPI LoRa packet sender (433/868/915 MHz).",
+        "libDep": "sandeepmistry/LoRa",
+        "params": [
+          { "key": "cs", "label": "NSS / CS Pin", "boardDefault": "cs" },
+          { "key": "rst", "label": "RST Pin", "boardDefault": "gpioA" },
+          { "key": "dio0", "label": "DIO0 / IRQ Pin", "boardDefault": "gpioB" },
+          { "key": "freq", "label": "Frequency (Hz)", "literalDefault": "433E6" }
+        ],
+        "cppTemplate": "#include <SPI.h>\n#include <LoRa.h>\n\n#define LORA_CS {{cs}}\n#define LORA_RST {{rst}}\n#define LORA_DIO0 {{dio0}}\n\nvoid setupLoRa() {\n  LoRa.setPins(LORA_CS, LORA_RST, LORA_DIO0);\n  if (!LoRa.begin({{freq}})) {\n    Serial.println(\"LoRa init failed!\");\n    return;\n  }\n  Serial.println(\"LoRa Radio Ready\");\n}\n\nvoid sendLoRaPacket(const char* msg) {\n  LoRa.beginPacket();\n  LoRa.print(msg);\n  LoRa.endPacket();\n}\n",
+        "mpyTemplate": "from machine import Pin, SPI\n# Requires sx127x MicroPython driver\nprint(\"Configure LoRa CS={{cs}} RST={{rst}} DIO0={{dio0}} at {{freq}}\")\n"
+      }
+    ]
+  },
+  {
+    "id": "gps-neo6m-pack",
+    "name": "GPS NEO-6M / NEO-8M NMEA Pack",
+    "author": "Fluxon Community",
+    "version": "1.0.0",
+    "description": "Adds u-blox NEO-6M / NEO-8M UART GPS parser to the Sensor Generator.",
+    "sensors": [
+      {
+        "id": "pack-gps-neo6m",
+        "name": "NEO-6M / NEO-8M GPS Receiver",
+        "category": "Motion & Distance",
+        "bus": "GPIO",
+        "description": "Hardware UART NMEA GPS latitude/longitude/altitude parser.",
+        "libDep": "mikalhart/TinyGPSPlus",
+        "params": [
+          { "key": "rx", "label": "MCU RX Pin (to GPS TX)", "boardDefault": "gpioA" },
+          { "key": "tx", "label": "MCU TX Pin (to GPS RX)", "boardDefault": "gpioB" },
+          { "key": "baud", "label": "GPS Baud Rate", "literalDefault": "9600" }
+        ],
+        "cppTemplate": "#include <TinyGPSPlus.h>\n\nTinyGPSPlus gps;\nHardwareSerial gpsSerial(1);\n\nvoid setupGps() {\n  gpsSerial.begin({{baud}}, SERIAL_8N1, {{rx}}, {{tx}});\n  Serial.println(\"NEO-6M GPS UART started\");\n}\n\nvoid pollGps() {\n  while (gpsSerial.available() > 0) {\n    gps.encode(gpsSerial.read());\n  }\n  if (gps.location.isUpdated()) {\n    Serial.printf(\"Lat=%.6f Lng=%.6f\\n\", gps.location.lat(), gps.location.lng());\n  }\n}\n",
+        "mpyTemplate": "from machine import UART, Pin\n\nuart = UART(1, baudrate={{baud}}, tx=Pin({{tx}}), rx=Pin({{rx}}))\nprint(\"GPS UART ready:\", uart.readline())\n"
+      }
+    ]
+  }
+]

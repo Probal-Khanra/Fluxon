@@ -296,3 +296,31 @@ export interface GitDiffResult {
   original: string;
   modified: string;
 }
+
+export interface PackSensorParam {
+  key: string;
+  label: string;
+  boardDefault?: string;
+  literalDefault?: string;
+}
+
+export interface PackSensorDef {
+  id: string;
+  name: string;
+  category: string;
+  bus: string;
+  description: string;
+  libDep?: string;
+  params: PackSensorParam[];
+  cppTemplate: string;
+  mpyTemplate?: string;
+}
+
+export interface HardwarePack {
+  id: string;
+  name: string;
+  author?: string;
+  version?: string;
+  description?: string;
+  sensors: PackSensorDef[];
+}

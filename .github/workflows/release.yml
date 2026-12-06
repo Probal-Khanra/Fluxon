@@ -57,7 +57,16 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Fluxon v__VERSION__"
-          releaseBody: "See the assets to download and install this version of Fluxon."
+          releaseBody: |
+            ### Quick Download — Fluxon v__VERSION__
+
+            | Platform | Recommended Installer | Notes |
+            | :--- | :--- | :--- |
+            | **Windows (x64)** | [**`Fluxon___VERSION___x64-setup.exe`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64-setup.exe) · [`.msi`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64_en-US.msi) | Windows 10 / 11 (`More info → Run anyway` if SmartScreen appears) |
+            | **macOS (Universal)** | [**`Fluxon___VERSION___universal.dmg`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___universal.dmg) | Apple Silicon (M1–M4) & Intel · First launch: `xattr -cr /Applications/Fluxon.app` |
+            | **Linux (x64)** | [**`.deb` (Ubuntu/Debian)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [**`.AppImage` (Arch/Universal)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [**`.rpm` (Fedora)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Serial access: `sudo usermod -aG dialout $USER` (or `uucp` on Arch) |
+
+            > **Website & Visual Guide:** [fluxon.probal.dpdns.org](https://fluxon.probal.dpdns.org) · *(The `.sig`, `.tar.gz`, and `latest.json` files below are used by Fluxon's built-in auto-updater.)*
           releaseDraft: false
           prerelease: false
 
@@ -128,7 +137,16 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Fluxon v__VERSION__"
-          releaseBody: "See the assets to download and install this version of Fluxon."
+          releaseBody: |
+            ### Quick Download — Fluxon v__VERSION__
+
+            | Platform | Recommended Installer | Notes |
+            | :--- | :--- | :--- |
+            | **Windows (x64)** | [**`Fluxon___VERSION___x64-setup.exe`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64-setup.exe) · [`.msi`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64_en-US.msi) | Windows 10 / 11 (`More info → Run anyway` if SmartScreen appears) |
+            | **macOS (Universal)** | [**`Fluxon___VERSION___universal.dmg`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___universal.dmg) | Apple Silicon (M1–M4) & Intel · First launch: `xattr -cr /Applications/Fluxon.app` |
+            | **Linux (x64)** | [**`.deb` (Ubuntu/Debian)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [**`.AppImage` (Arch/Universal)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [**`.rpm` (Fedora)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Serial access: `sudo usermod -aG dialout $USER` (or `uucp` on Arch) |
+
+            > **Website & Visual Guide:** [fluxon.probal.dpdns.org](https://fluxon.probal.dpdns.org) · *(The `.sig`, `.tar.gz`, and `latest.json` files below are used by Fluxon's built-in auto-updater.)*
           releaseDraft: false
           prerelease: false
 
@@ -195,7 +213,16 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Fluxon v__VERSION__"
-          releaseBody: "See the assets to download and install this version of Fluxon."
+          releaseBody: |
+            ### Quick Download — Fluxon v__VERSION__
+
+            | Platform | Recommended Installer | Notes |
+            | :--- | :--- | :--- |
+            | **Windows (x64)** | [**`Fluxon___VERSION___x64-setup.exe`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64-setup.exe) · [`.msi`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64_en-US.msi) | Windows 10 / 11 (`More info → Run anyway` if SmartScreen appears) |
+            | **macOS (Universal)** | [**`Fluxon___VERSION___universal.dmg`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___universal.dmg) | Apple Silicon (M1–M4) & Intel · First launch: `xattr -cr /Applications/Fluxon.app` |
+            | **Linux (x64)** | [**`.deb` (Ubuntu/Debian)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [**`.AppImage` (Arch/Universal)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [**`.rpm` (Fedora)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Serial access: `sudo usermod -aG dialout $USER` (or `uucp` on Arch) |
+
+            > **Website & Visual Guide:** [fluxon.probal.dpdns.org](https://fluxon.probal.dpdns.org) · *(The `.sig`, `.tar.gz`, and `latest.json` files below are used by Fluxon's built-in auto-updater.)*
           releaseDraft: false
           prerelease: false
           args: --target universal-apple-darwin

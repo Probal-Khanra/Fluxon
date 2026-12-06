@@ -94,4 +94,45 @@ Fluxon is a native, zero-bloat embedded systems IDE built with **Rust + Tauri v2
 - **`Ctrl+B`:** Toggle File Explorer sidebar.
 - **`` Ctrl+` ``:** Toggle Bottom Terminal / Serial / Plotter drawer.
 - **`Ctrl+=` / `Ctrl+-` / `Ctrl+0`:** Zoom UI in / out / reset.
-- **Settings (`Settings` Gear / `Ctrl+K`):** Switch between **Ribbon** (`WORKBENCH` + `DEBUG & RELEASE`) and **Classic** menu bar, choose dark/faded-light themes (**Warm Paper**, **Soft Mist**, **Sage Daylight**, **Tokyo Night**, **Catppuccin Mocha**, **Forest Pine**, **Fluxon Obsidian**), customize editor fonts, and enable **Lite Mode** for older laptops.
+- **Settings (`Settings` Gear / `Ctrl+K`):** Switch between **Ribbon** (`WORKBENCH` + `DEBUG & RELEASE`) and **Classic** menu bar, choose dark/faded-light themes (**Warm Paper**, **Soft Mist**, **Sage Daylight**, **Tokyo Night**, **Catppuccin Mocha**, **Forest Pine**, **Fluxon Obsidian**), customize every UI color token individually, and enable **Lite Mode** for older laptops.
+
+---
+
+## 7. Community Themes & JSON Hardware Packs
+
+Fluxon lets you extend the IDE without heavy plugins or security risks using pure **JSON** files.
+
+### Installing Community Themes & Hardware Packs
+1. Open **Settings (`⚙`) → Community & Packs**.
+2. Click **Apply** on any theme from the live registry (`fluxon.probal.dpdns.org/community/themes.json`) or **Install** on any community Hardware Pack (`packs.json`).
+3. To load a local pack from disk, click **Import `.json` Pack** and select your `.json` file (saved to `app_data_dir/packs/`). Installed pack sensors appear immediately inside **Sensor & Peripheral Generator**.
+
+### How to Create & Submit Your Own Theme or Hardware Pack
+- **Custom Theme JSON:** Design your colors in **Settings → Theme Studio → Customize Every Part**, click **Export** to save `<name>.json`, and open a Pull Request adding it to `website/community/themes.json`.
+- **Custom Hardware Pack JSON (`my-sensor-pack.json`):**
+  ```json
+  {
+    "id": "my-sensor-pack",
+    "name": "My Custom Sensor Pack",
+    "author": "Your Name",
+    "version": "1.0.0",
+    "description": "Adds custom sensors to the Sensor Wizard",
+    "sensors": [
+      {
+        "id": "my-sensor",
+        "name": "My I2C Sensor",
+        "category": "Environmental",
+        "bus": "I2C",
+        "description": "Reads values over I2C",
+        "libDep": "author/LibraryName",
+        "params": [
+          { "key": "sda", "label": "SDA Pin", "boardDefault": "sda" },
+          { "key": "scl", "label": "SCL Pin", "boardDefault": "scl" }
+        ],
+        "cppTemplate": "#include <Wire.h>\nvoid setupMySensor() { Wire.begin({{sda}}, {{scl}}); }\n",
+        "mpyTemplate": "from machine import I2C, Pin\ni2c = I2C(0, scl=Pin({{scl}}), sda=Pin({{sda}}))\n"
+      }
+    ]
+  }
+  ```
+  Test locally with **Import `.json` Pack**, or submit a Pull Request adding it to `website/community/packs.json`!

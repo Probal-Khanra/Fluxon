@@ -112,6 +112,10 @@ pub fn run() {
             commands::git_cmd::git_commit,
             commands::git_cmd::git_push,
             commands::git_cmd::git_init,
+            commands::pack_cmd::list_hardware_packs,
+            commands::pack_cmd::install_hardware_pack,
+            commands::pack_cmd::delete_hardware_pack,
+            commands::pack_cmd::fetch_community_registry,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fluxon");

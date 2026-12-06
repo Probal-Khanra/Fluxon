@@ -1,0 +1,92 @@
+[
+  {
+    "id": "dracula-bench",
+    "name": "Dracula Bench",
+    "isDark": true,
+    "tokens": {
+      "--bg-canvas": "#1e1f29",
+      "--bg-panel": "#282a36",
+      "--bg-elevated": "#343746",
+      "--border-subtle": "rgba(248, 248, 242, 0.09)",
+      "--text-primary": "#f8f8f2",
+      "--text-muted": "#bd93f9",
+      "--text-dim": "#6272a4",
+      "--accent-primary": "#ff79c6",
+      "--accent-hover": "#ff55b8",
+      "--status-success": "#50fa7b",
+      "--status-warning": "#ffb86c"
+    }
+  },
+  {
+    "id": "gruvbox-hardware",
+    "name": "Gruvbox Hardware",
+    "isDark": true,
+    "tokens": {
+      "--bg-canvas": "#1d2021",
+      "--bg-panel": "#282828",
+      "--bg-elevated": "#3c3836",
+      "--border-subtle": "rgba(235, 219, 178, 0.1)",
+      "--text-primary": "#ebdbb2",
+      "--text-muted": "#d5c4a1",
+      "--text-dim": "#928374",
+      "--accent-primary": "#fe8019",
+      "--accent-hover": "#d65d0e",
+      "--status-success": "#b8bb26",
+      "--status-warning": "#fabd2f"
+    }
+  },
+  {
+    "id": "solarized-paper",
+    "name": "Solarized Paper (Light)",
+    "isDark": false,
+    "tokens": {
+      "--bg-canvas": "#fdf6e3",
+      "--bg-panel": "#eee8d5",
+      "--bg-elevated": "#e4ddc7",
+      "--border-subtle": "rgba(101, 123, 131, 0.16)",
+      "--text-primary": "#073642",
+      "--text-muted": "#586e75",
+      "--text-dim": "#93a1a1",
+      "--accent-primary": "#268bd2",
+      "--accent-hover": "#1a6fb0",
+      "--status-success": "#859900",
+      "--status-warning": "#b58900"
+    }
+  },
+  {
+    "id": "tokyo-midnight",
+    "name": "Tokyo Midnight",
+    "isDark": true,
+    "tokens": {
+      "--bg-canvas": "#13141c",
+      "--bg-panel": "#1a1b26",
+      "--bg-elevated": "#24283b",
+      "--border-subtle": "#2f354d",
+      "--text-primary": "#c0caf5",
+      "--text-muted": "#7aa2f7",
+      "--text-dim": "#565f89",
+      "--accent-primary": "#f7768e",
+      "--accent-hover": "#e05a74",
+      "--status-success": "#9ece6a",
+      "--status-warning": "#e0af68"
+    }
+  },
+  {
+    "id": "cobalt-bench",
+    "name": "Cobalt Bench",
+    "isDark": true,
+    "tokens": {
+      "--bg-canvas": "#0b1524",
+      "--bg-panel": "#101e33",
+      "--bg-elevated": "#172a45",
+      "--border-subtle": "#233c61",
+      "--text-primary": "#e2e8f0",
+      "--text-muted": "#94a3b8",
+      "--text-dim": "#475569",
+      "--accent-primary": "#fb923c",
+      "--accent-hover": "#f97316",
+      "--status-success": "#34d399",
+      "--status-warning": "#fbbf24"
+    }
+  }
+]

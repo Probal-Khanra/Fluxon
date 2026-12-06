@@ -8,6 +8,7 @@ pub mod lib_cmd;
 pub mod lsp_cmd;
 pub mod mpy_cmd;
 pub mod ota_cmd;
+pub mod pack_cmd;
 pub mod pinout_cmd;
 pub mod pio_cmd;
 pub mod project_cmd;

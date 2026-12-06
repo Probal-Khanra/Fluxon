@@ -8,6 +8,7 @@ import {
   Loader2,
   Palette,
   Save,
+  Trash2,
   Type,
   X,
 } from "lucide-react";
@@ -24,7 +25,7 @@ import {
   SURFACE_PRESETS,
   THEME_TOKEN_FIELDS,
 } from "@/styles/themes";
-import type { AppSettings, ThemeDefinition } from "@/types";
+import type { AppSettings, HardwarePack, ThemeDefinition } from "@/types";
 
 const UI_FONTS = ["Inter", "IBM Plex Sans", "Space Grotesk", "system-ui"];
 const MONO_FONTS = [
@@ -66,8 +67,38 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     }
   });
   const [customThemeName, setCustomThemeName] = useState("");
+  const [remoteThemes, setRemoteThemes] = useState<ThemeDefinition[]>([]);
+  const [remotePacks, setRemotePacks] = useState<HardwarePack[]>([]);
+  const [installedPacks, setInstalledPacks] = useState<HardwarePack[]>([]);
+  const [loadingCommunity, setLoadingCommunity] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadCommunityRegistries = async () => {
+    setLoadingCommunity(true);
+    try {
+      const [themesRaw, packsRaw] = await Promise.all([
+        tauriApi.community
+          .fetchRegistry("https://fluxon.probal.dpdns.org/community/themes.json")
+          .catch(() => null),
+        tauriApi.community
+          .fetchRegistry("https://fluxon.probal.dpdns.org/community/packs.json")
+          .catch(() => null),
+      ]);
+      if (themesRaw) {
+        const parsed = JSON.parse(themesRaw) as ThemeDefinition[];
+        if (Array.isArray(parsed)) setRemoteThemes(parsed);
+      }
+      if (packsRaw) {
+        const parsed = JSON.parse(packsRaw) as HardwarePack[];
+        if (Array.isArray(parsed)) setRemotePacks(parsed);
+      }
+    } catch {
+      // ignore offline or invalid registry JSON
+    } finally {
+      setLoadingCommunity(false);
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -77,6 +108,11 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       .listSavedThemes()
       .then(setCustomThemes)
       .catch(() => {});
+    tauriApi.packs
+      .list()
+      .then(setInstalledPacks)
+      .catch(() => {});
+    void loadCommunityRegistries();
   }, [isOpen, setCustomThemes]);
 
   if (!isOpen) return null;
@@ -267,7 +303,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         <div className="px-4 border-b border-fluxon-border flex items-center gap-1 bg-fluxon-bg/40 overflow-x-auto">
           {[
             { id: "themes", label: "Theme Studio", icon: Palette },
-            { id: "community", label: "Community Themes", icon: Globe },
+            { id: "community", label: "Community & Packs", icon: Globe },
             { id: "fonts", label: "Fonts & Editor", icon: Type },
             { id: "dev", label: "Performance & Dev", icon: Cpu },
           ].map((t) => {
@@ -631,56 +667,197 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           )}
 
           {tab === "community" && (
-            <div className="space-y-3">
-              <p className="text-xs text-fluxon-muted">
-                Install curated themes directly into{" "}
-                <span className="font-mono text-fluxon-text">
-                  app_data_dir/themes/
-                </span>{" "}
-                — zero manual zip sideloading.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {COMMUNITY_THEMES.map((theme) => {
-                  const active = settings.theme === theme.id;
-                  return (
-                    <div
-                      key={theme.id}
-                      className="p-3.5 rounded-md border border-fluxon-border bg-fluxon-bg flex items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="text-xs font-semibold text-fluxon-text">
-                          {theme.name}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-2">
-                          {[
-                            theme.tokens["--bg-canvas"],
-                            theme.tokens["--bg-panel"],
-                            theme.tokens["--accent-primary"],
-                            theme.tokens["--text-primary"],
-                          ].map((hex, i) => (
-                            <span
-                              key={i}
-                              className="w-4 h-4 rounded-sm border border-fluxon-border"
-                              style={{ backgroundColor: hex }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleInstallCommunityTheme(theme)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-accent hover:bg-fluxon-accentHover text-white text-xs font-medium shrink-0"
+            <div className="space-y-5">
+              {/* Community Themes */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-fluxon-muted">
+                    1-click install community themes from{" "}
+                    <span className="font-mono text-fluxon-text">
+                      fluxon.probal.dpdns.org
+                    </span>{" "}
+                    into <span className="font-mono text-fluxon-text">app_data_dir/themes/</span>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadCommunityRegistries()}
+                    disabled={loadingCommunity}
+                    className="px-2.5 py-1 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-[11px] font-mono text-fluxon-text shrink-0 inline-flex items-center gap-1"
+                  >
+                    {loadingCommunity && <Loader2 className="w-3 h-3 animate-spin" />}
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    ...remoteThemes,
+                    ...COMMUNITY_THEMES.filter(
+                      (ct) => !remoteThemes.some((rt) => rt.id === ct.id)
+                    ),
+                  ].map((theme) => {
+                    const active = settings.theme === theme.id;
+                    return (
+                      <div
+                        key={theme.id}
+                        className="p-3.5 rounded-md border border-fluxon-border bg-fluxon-bg flex items-center justify-between gap-3"
                       >
-                        {active ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          <Download className="w-3.5 h-3.5" />
-                        )}
-                        <span>{active ? "Active" : "Apply"}</span>
-                      </button>
+                        <div>
+                          <div className="text-xs font-semibold text-fluxon-text">
+                            {theme.name}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-2">
+                            {[
+                              theme.tokens["--bg-canvas"],
+                              theme.tokens["--bg-panel"],
+                              theme.tokens["--accent-primary"],
+                              theme.tokens["--text-primary"],
+                            ].map((hex, i) => (
+                              <span
+                                key={i}
+                                className="w-4 h-4 rounded-sm border border-fluxon-border"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleInstallCommunityTheme(theme)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-accent hover:bg-fluxon-accentHover text-white text-xs font-medium shrink-0"
+                        >
+                          {active ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Download className="w-3.5 h-3.5" />
+                          )}
+                          <span>{active ? "Active" : "Apply"}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* JSON Hardware Packs */}
+              <div className="pt-4 border-t border-fluxon-border space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-fluxon-text">
+                      JSON Hardware Packs (Sensors &amp; Drivers)
                     </div>
-                  );
-                })}
+                    <p className="text-[11px] text-fluxon-muted mt-0.5">
+                      Add new sensors to the Sensor Wizard from local <code>.json</code> packs or the online community registry.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const picked = await tauriApi.dialogs.pickJsonFile();
+                      if (!picked) return;
+                      try {
+                        const raw = await tauriApi.project.readFile(picked);
+                        const pack = await tauriApi.packs.install(raw);
+                        setInstalledPacks(await tauriApi.packs.list());
+                        setStatusMsg(`Installed hardware pack "${pack.name}"`);
+                      } catch (err) {
+                        setError(formatTauriError(err));
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-fluxon-elevated hover:bg-fluxon-border border border-fluxon-border text-xs font-mono text-fluxon-text shrink-0"
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                    <span>Import .json Pack</span>
+                  </button>
+                </div>
+
+                {installedPacks.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-fluxon-dim">
+                      Installed Packs ({installedPacks.length})
+                    </div>
+                    {installedPacks.map((pack) => (
+                      <div
+                        key={pack.id}
+                        className="p-2.5 rounded border border-fluxon-border bg-fluxon-bg flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-fluxon-text truncate">
+                            {pack.name}{" "}
+                            <span className="text-[10px] font-mono text-fluxon-dim">
+                              ({pack.sensors.length} sensor{pack.sensors.length === 1 ? "" : "s"})
+                            </span>
+                          </div>
+                          {pack.description && (
+                            <p className="text-[11px] text-fluxon-muted truncate">
+                              {pack.description}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await tauriApi.packs.delete(pack.id);
+                            setInstalledPacks(await tauriApi.packs.list());
+                            setStatusMsg(`Removed pack "${pack.name}"`);
+                          }}
+                          title="Remove pack"
+                          className="p-1.5 rounded hover:bg-fluxon-elevated text-fluxon-dim hover:text-fluxon-accent"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {remotePacks.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-fluxon-dim">
+                      Community Hardware Packs
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {remotePacks.map((pack) => {
+                        const isInstalled = installedPacks.some((p) => p.id === pack.id);
+                        return (
+                          <div
+                            key={pack.id}
+                            className="p-3 rounded border border-fluxon-border bg-fluxon-bg flex items-start justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-fluxon-text truncate">
+                                {pack.name}
+                              </div>
+                              <p className="text-[11px] text-fluxon-muted mt-0.5 line-clamp-2">
+                                {pack.description}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await tauriApi.packs.install(JSON.stringify(pack));
+                                  setInstalledPacks(await tauriApi.packs.list());
+                                  setStatusMsg(`Installed pack "${pack.name}"`);
+                                } catch (err) {
+                                  setError(formatTauriError(err));
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-fluxon-accent hover:bg-fluxon-accentHover text-white text-[11px] font-medium shrink-0"
+                            >
+                              {isInstalled ? (
+                                <Check className="w-3 h-3" />
+                              ) : (
+                                <Download className="w-3 h-3" />
+                              )}
+                              <span>{isInstalled ? "Update" : "Install"}</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

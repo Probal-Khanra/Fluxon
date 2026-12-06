@@ -431,7 +431,7 @@
             <p>Standalone <code>.exe</code> (NSIS) and <code>.msi</code> installers for Windows 10 / 11.</p>
             <div class="dl-note">SmartScreen: More info → Run anyway</div>
           </div>
-          <a href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Download for Windows</a>
+          <a id="dlWin" href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Download .exe Installer</a>
         </div>
         <div class="dl-card">
           <div>
@@ -439,15 +439,19 @@
             <p>Universal <code>.dmg</code> supporting Apple Silicon (M1–M4) and Intel Macs.</p>
             <div class="dl-note">First launch: xattr -cr /Applications/Fluxon.app</div>
           </div>
-          <a href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Download for macOS</a>
+          <a id="dlMac" href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Download .dmg (Universal)</a>
         </div>
         <div class="dl-card">
           <div>
-            <h3>Linux (.deb / .rpm / .AppImage)</h3>
+            <h3>Linux (.deb / .AppImage / .rpm)</h3>
             <p>Native packages for Ubuntu, Debian, Mint, Fedora, and Arch / Artix.</p>
             <div class="dl-note">Serial access: usermod -aG dialout/uucp $USER</div>
           </div>
-          <a href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Download for Linux</a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a id="dlDeb" href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary btn-sm" style="flex:1;">.deb</a>
+            <a id="dlAppImage" href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm" style="flex:1;">.AppImage</a>
+            <a id="dlRpm" href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm" style="flex:1;">.rpm</a>
+          </div>
         </div>
       </div>
     </section>
@@ -471,6 +475,25 @@
         heroShot.src = btn.dataset.shot;
       });
     });
+
+    // Resolve 1-click direct OS download links from latest GitHub release
+    fetch("https://api.github.com/repos/Probal-Khanra/Fluxon/releases/latest")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rel) => {
+        if (!rel || !Array.isArray(rel.assets)) return;
+        const find = (ext) => rel.assets.find((a) => a.name.endsWith(ext) && !a.name.endsWith(".sig"));
+        const win = find("-setup.exe");
+        const mac = find("_universal.dmg");
+        const deb = find(".deb");
+        const appimg = find(".AppImage");
+        const rpm = find(".rpm");
+        if (win) document.getElementById("dlWin").href = win.browser_download_url;
+        if (mac) document.getElementById("dlMac").href = mac.browser_download_url;
+        if (deb) document.getElementById("dlDeb").href = deb.browser_download_url;
+        if (appimg) document.getElementById("dlAppImage").href = appimg.browser_download_url;
+        if (rpm) document.getElementById("dlRpm").href = rpm.browser_download_url;
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>
