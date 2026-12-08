@@ -179,7 +179,19 @@ npm install
 npm run tauri dev
 ```
 
-Fluxon pairs a **Tauri v2 + Rust** backend (`src-tauri/`) for serial I/O, mDNS OTA discovery, `clangd` LSP bridging, and `uv`-isolated PlatformIO/MicroPython execution with a **React + TypeScript + Tailwind + Monaco + xterm.js** frontend (`src/`). See [ARCHITECTURE.md](ARCHITECTURE.md) for the full technical blueprint.
+### Technology Stack, Registries & Toolchain
+
+Fluxon builds on battle-tested open-source embedded tooling rather than reinventing compilers or package registries:
+
+| Area | What Fluxon Uses | Details & Source |
+| :--- | :--- | :--- |
+| **Desktop & Backend** | **Tauri v2**, **Rust**, `tokio`, `serialport`, `mdns-sd`, `reqwest` | Native OS WebView (WebView2 / WebKit / WebKitGTK 4.1), USB-UART I/O, `_arduino._tcp.local.` mDNS OTA discovery, and `clangd` stdio JSON-RPC proxy (`src-tauri/`). |
+| **Frontend & Editor** | **React 18**, **TypeScript**, **Vite 6**, **Tailwind CSS**, **Zustand**, **Dockview**, **Monaco Editor**, **xterm.js**, **Lucide** | Dockable IDE layout, code editor, interactive serial terminal/plotter, and offline MicroPython stubs (`src/`). |
+| **Where Libraries & Boards Come From** | **PlatformIO Registry** (`api.registry.platformio.org/v3`), **Community `https://` Registries**, **Google Fonts API** | C/C++ libraries are searched via the PlatformIO Registry API and installed into `platformio.ini` (`lib_deps`). Themes & JSON Hardware Packs can be loaded from `https://` community registries or local JSON. |
+| **Where Code Is Compiled & Flashed** | **100% Local** in `<app_data_dir>/fluxon-env/` via **Astral `uv`** + **PlatformIO Core (`pio`)**, **`mpremote`**, **`esptool`** | No cloud builds. Fluxon uses bundled `uv` to isolate Python 3.12 + `platformio` + `mpremote` + `esptool`. PlatformIO runs vendor GCC toolchains from `~/.platformio/packages/` (Xtensa/RISC-V ESP32, ARM STM32, AVR) and builds LittleFS/SPIFFS images locally. |
+| **Language Intelligence & Distribution** | **LLVM `clangd`**, **GitHub Actions & GitHub Releases** | `clangd` powers C/C++ IntelliSense from PlatformIO's `compile_commands.json`. Cross-platform installers, checksums, and in-app `tauri-plugin-updater` releases are served via GitHub Releases. |
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full folder, command, and IPC blueprint.
 
 ---
 
