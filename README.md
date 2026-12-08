@@ -135,21 +135,21 @@ Download the universal `.dmg` (`Fluxon_1.5.2_universal.dmg`) from **[Fluxon Rele
 
 ### Linux Installation
 
-Download the package for your distribution from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)** (checksums are listed in `SHA256SUMS-linux.txt`):
+Run the one-line command for your distribution to download the latest release, install it, and launch Fluxon immediately (checksums are listed in `SHA256SUMS-linux.txt` on **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)**):
 
 - **Ubuntu / Linux Mint / Debian (`.deb`):**
   ```bash
-  sudo apt install ./Fluxon_*_amd64.deb
+  curl -fsSL "$(curl -fsSL https://api.github.com/repos/Probal-Khanra/Fluxon/releases/latest | grep -oE 'https://[^"]+\.deb"' | tr -d '"' | head -n1)" -o /tmp/fluxon.deb && sudo apt install -y /tmp/fluxon.deb && (nohup fluxon >/dev/null 2>&1 &)
   ```
 - **Fedora / RHEL (`.rpm`):**
   ```bash
-  sudo dnf install ./Fluxon-*.x86_64.rpm
+  curl -fsSL "$(curl -fsSL https://api.github.com/repos/Probal-Khanra/Fluxon/releases/latest | grep -oE 'https://[^"]+\.rpm"' | tr -d '"' | head -n1)" -o /tmp/fluxon.rpm && sudo dnf install -y /tmp/fluxon.rpm && (nohup fluxon >/dev/null 2>&1 &)
   ```
-- **Arch Linux / EndeavourOS / CachyOS / Artix (`.AppImage` or AUR `PKGBUILD`):**
+- **Arch Linux / EndeavourOS / CachyOS / Artix / Universal (`.AppImage`):**
   ```bash
-  chmod +x Fluxon_*.AppImage && ./Fluxon_*.AppImage
+  mkdir -p ~/.local/bin && curl -fsSL "$(curl -fsSL https://api.github.com/repos/Probal-Khanra/Fluxon/releases/latest | grep -oE 'https://[^"]+\.AppImage"' | tr -d '"' | head -n1)" -o ~/.local/bin/fluxon.AppImage && chmod +x ~/.local/bin/fluxon.AppImage && (nohup ~/.local/bin/fluxon.AppImage >/dev/null 2>&1 &)
   ```
-  *(Or build natively with the template in [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD).)*
+  *(Or build natively on Arch with [`packaging/aur/PKGBUILD`](packaging/aur/PKGBUILD).)*
 
 > [!TIP]
 > **Linux USB Serial Permissions:** If your board is not writable over `/dev/ttyUSB*` or `/dev/ttyACM*`, add your user to `dialout` (Ubuntu/Mint/Debian/Fedora) or `uucp` (Arch/EndeavourOS/CachyOS/Artix), then log out and back in:
