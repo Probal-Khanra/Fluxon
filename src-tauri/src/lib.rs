@@ -54,6 +54,7 @@ pub fn run() {
             commands::project_cmd::delete_file,
             commands::project_cmd::create_folder,
             commands::project_cmd::rename_file,
+            commands::project_cmd::move_workspace_entry,
             commands::project_cmd::reveal_in_explorer,
             commands::project_cmd::load_workspace_config,
             commands::project_cmd::save_workspace_config,

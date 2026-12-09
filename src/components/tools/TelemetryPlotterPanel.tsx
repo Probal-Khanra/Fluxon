@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
+  Columns2,
   Download,
   Pause,
   Play,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import { tauriApi } from "@/api/tauri";
 import { useAppStore } from "@/store/useAppStore";
+import { useProjectStore } from "@/store/useProjectStore";
 
 const CHANNEL_COLORS = [
   "#ef4444",
@@ -67,25 +69,121 @@ function parseTelemetryLine(raw: string): Record<string, number> | null {
   return null;
 }
 
-export function TelemetryPlotterPanel() {
-  const mockHardware = useAppStore((s) => s.settings.mockHardware);
+interface PlotterStreamState {
+  samplesRef: React.MutableRefObject<Array<Record<string, number>>>;
+  channelsRef: React.MutableRefObject<string[]>;
+  hiddenChannelsRef: React.MutableRefObject<Record<string, boolean>>;
+  channels: string[];
+  latestValues: Record<string, number>;
+  hiddenChannels: Record<string, boolean>;
+  toggleChannel: (ch: string) => void;
+  pushSample: (sample: Record<string, number>) => void;
+  clear: () => void;
+}
 
-  const [paused, setPaused] = useState(false);
-  const [windowSize, setWindowSize] = useState<50 | 200 | 500>(200);
-  const [simulating, setSimulating] = useState(false);
+function usePlotterStream(pausedRef: React.MutableRefObject<boolean>): PlotterStreamState {
   const [channels, setChannels] = useState<string[]>([]);
   const [hiddenChannels, setHiddenChannels] = useState<Record<string, boolean>>({});
   const [latestValues, setLatestValues] = useState<Record<string, number>>({});
 
   const samplesRef = useRef<Array<Record<string, number>>>([]);
-  const lineBufferRef = useRef<string>("");
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
+  const channelsRef = useRef<string[]>([]);
+  const latestValuesRef = useRef<Record<string, number>>({});
+  const hiddenChannelsRef = useRef<Record<string, boolean>>({});
+  const dirtyLegendRef = useRef(false);
+
+  hiddenChannelsRef.current = hiddenChannels;
+
+  const pushSample = useCallback(
+    (sample: Record<string, number>) => {
+      if (pausedRef.current) return;
+      const buf = samplesRef.current;
+      buf.push(sample);
+      if (buf.length > 500) {
+        buf.splice(0, buf.length - 500);
+      }
+
+      const chList = channelsRef.current;
+      for (const k of Object.keys(sample)) {
+        if (!chList.includes(k)) {
+          chList.push(k);
+        }
+      }
+      latestValuesRef.current = sample;
+      dirtyLegendRef.current = true;
+    },
+    [pausedRef]
+  );
+
+  // Throttle React legend badge updates to ~10 Hz (100ms)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!dirtyLegendRef.current) return;
+      dirtyLegendRef.current = false;
+      setChannels([...channelsRef.current]);
+      setLatestValues({ ...latestValuesRef.current });
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const toggleChannel = useCallback((ch: string) => {
+    setHiddenChannels((prev) => {
+      const next = { ...prev, [ch]: !prev[ch] };
+      hiddenChannelsRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const clear = useCallback(() => {
+    samplesRef.current = [];
+    channelsRef.current = [];
+    latestValuesRef.current = {};
+    dirtyLegendRef.current = false;
+    setChannels([]);
+    setLatestValues({});
+  }, []);
+
+  return {
+    samplesRef,
+    channelsRef,
+    hiddenChannelsRef,
+    channels,
+    latestValues,
+    hiddenChannels,
+    toggleChannel,
+    pushSample,
+    clear,
+  };
+}
+
+interface PlotterViewportProps {
+  stream: PlotterStreamState;
+  windowSize: 50 | 200 | 500;
+  cardHeader?: {
+    label: string;
+    connected: boolean;
+  };
+}
+
+function PlotterViewport({
+  stream,
+  windowSize,
+  cardHeader,
+}: PlotterViewportProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const windowSizeRef = useRef(windowSize);
   windowSizeRef.current = windowSize;
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const {
+    samplesRef,
+    channelsRef,
+    hiddenChannelsRef,
+    channels,
+    latestValues,
+    hiddenChannels,
+    toggleChannel,
+  } = stream;
 
   const drawChart = useCallback(() => {
     const canvas = canvasRef.current;
@@ -96,12 +194,16 @@ export function TelemetryPlotterPanel() {
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.floor(rect.width * dpr);
-    canvas.height = Math.floor(rect.height * dpr);
+    const targetW = Math.floor(rect.width * dpr);
+    const targetH = Math.floor(rect.height * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const w = rect.width;
     const h = rect.height;
@@ -126,10 +228,13 @@ export function TelemetryPlotterPanel() {
     }
 
     const samples = samplesRef.current;
-    const visibleChannels = channels.filter((c) => !hiddenChannels[c]);
+    const activeChannels = channelsRef.current;
+    const hiddenMap = hiddenChannelsRef.current;
+    const visibleChannels = activeChannels.filter((c) => !hiddenMap[c]);
     if (samples.length < 2 || visibleChannels.length === 0) {
       ctx.fillStyle = "#52525b";
       ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = "left";
       ctx.fillText("Waiting for numeric serial telemetry...", padLeft + 8, padTop + 20);
       return;
     }
@@ -171,7 +276,7 @@ export function TelemetryPlotterPanel() {
     const slice = samples.slice(startIdx);
 
     visibleChannels.forEach((ch) => {
-      const colorIdx = channels.indexOf(ch) % CHANNEL_COLORS.length;
+      const colorIdx = activeChannels.indexOf(ch) % CHANNEL_COLORS.length;
       ctx.strokeStyle = CHANNEL_COLORS[colorIdx];
       ctx.lineWidth = 1.75;
       ctx.beginPath();
@@ -193,61 +298,147 @@ export function TelemetryPlotterPanel() {
       });
       ctx.stroke();
     });
-  }, [channels, hiddenChannels]);
+  }, [samplesRef, channelsRef, hiddenChannelsRef]);
 
-  const pushSample = useCallback(
-    (sample: Record<string, number>) => {
-      if (pausedRef.current) return;
-      const buf = samplesRef.current;
-      buf.push(sample);
-      if (buf.length > 500) {
-        buf.splice(0, buf.length - 500);
-      }
-
-      setChannels((prev) => {
-        const next = [...prev];
-        let changed = false;
-        for (const k of Object.keys(sample)) {
-          if (!next.includes(k)) {
-            next.push(k);
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
-      setLatestValues(sample);
-    },
-    []
-  );
-
-  // Redraw when data, windowSize, or visibility changes
+  // Continuous 60 FPS requestAnimationFrame render loop reading directly from ref buffers
   useEffect(() => {
-    drawChart();
-  }, [latestValues, windowSize, hiddenChannels, drawChart]);
-
-  // ResizeObserver for crisp canvas sizing
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => drawChart());
-    ro.observe(el);
-    return () => ro.disconnect();
+    let rafId = 0;
+    const renderLoop = () => {
+      drawChart();
+      rafId = window.requestAnimationFrame(renderLoop);
+    };
+    rafId = window.requestAnimationFrame(renderLoop);
+    return () => window.cancelAnimationFrame(rafId);
   }, [drawChart]);
 
-  // Subscribe to live serial-data events
+  return (
+    <div
+      className={`flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden ${
+        cardHeader ? "rounded border border-fluxon-border bg-fluxon-bg" : ""
+      }`}
+    >
+      {cardHeader && (
+        <div className="h-8 px-2.5 bg-fluxon-surface/75 border-b border-fluxon-border flex items-center justify-between gap-2 shrink-0 select-none">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                cardHeader.connected ? "bg-fluxon-success" : "bg-fluxon-dim"
+              }`}
+            />
+            <span className="text-[11px] font-mono font-medium text-fluxon-text truncate">
+              {cardHeader.label}
+            </span>
+          </div>
+          <span className="text-[10px] font-mono text-fluxon-muted shrink-0">
+            {cardHeader.connected ? "Live" : "Disconnected"}
+          </span>
+        </div>
+      )}
+
+      {/* Channel Legend */}
+      {channels.length > 0 && (
+        <div className="px-3 py-1.5 border-b border-fluxon-border bg-fluxon-bg/50 flex items-center gap-2 flex-wrap shrink-0">
+          {channels.map((ch, idx) => {
+            const color = CHANNEL_COLORS[idx % CHANNEL_COLORS.length];
+            const hidden = !!hiddenChannels[ch];
+            const val = latestValues[ch];
+            return (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => toggleChannel(ch)}
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono border transition-opacity ${
+                  hidden
+                    ? "opacity-40 bg-fluxon-bg border-fluxon-border"
+                    : "bg-fluxon-elevated border-fluxon-border"
+                }`}
+              >
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ backgroundColor: color }}
+                />
+                <span className="text-fluxon-muted">{ch}:</span>
+                <span className="text-fluxon-text font-semibold tabular-nums">
+                  {typeof val === "number" ? val.toFixed(2) : "--"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Canvas Plot */}
+      <div ref={containerRef} className="flex-1 bg-fluxon-bg relative overflow-hidden">
+        <canvas ref={canvasRef} className="block w-full h-full" />
+      </div>
+    </div>
+  );
+}
+
+function downloadSamplesCsv(
+  samples: Array<Record<string, number>>,
+  channels: string[],
+  filename: string
+) {
+  if (samples.length === 0 || channels.length === 0) return;
+  const header = ["sample", ...channels].join(",");
+  const rows = samples.map((s, idx) =>
+    [idx, ...channels.map((c) => s[c] ?? "")].join(",")
+  );
+  const csv = [header, ...rows].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function TelemetryPlotterPanel() {
+  const mockHardware = useAppStore((s) => s.settings.mockHardware);
+  const selectedPort = useProjectStore((s) => s.selectedPort);
+  const baudRate = useProjectStore((s) => s.baudRate);
+  const serialConnected = useProjectStore((s) => s.serialConnected);
+  const secondaryPort = useProjectStore((s) => s.secondaryPort);
+  const secondaryBaudRate = useProjectStore((s) => s.secondaryBaudRate);
+  const secondaryConnected = useProjectStore((s) => s.secondaryConnected);
+
+  const [paused, setPaused] = useState(false);
+  const [windowSize, setWindowSize] = useState<50 | 200 | 500>(200);
+  const [simulating, setSimulating] = useState(false);
+  const [dualMode, setDualMode] = useState(secondaryConnected);
+
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
+  const primaryStream = usePlotterStream(pausedRef);
+  const secondaryStream = usePlotterStream(pausedRef);
+
+  const primaryLineBufferRef = useRef<string>("");
+  const secondaryLineBufferRef = useRef<string>("");
+
+  // Automatically enable Dual mode whenever a secondary port connects
+  useEffect(() => {
+    if (secondaryConnected) {
+      setDualMode(true);
+    }
+  }, [secondaryConnected]);
+
+  // Subscribe to live primary serial-data events
   useEffect(() => {
     let isMounted = true;
     let unlisten: (() => void) | undefined;
 
     tauriApi.serial
       .onData((ev) => {
-        lineBufferRef.current += ev.data;
-        const lines = lineBufferRef.current.split(/\r?\n/);
-        lineBufferRef.current = lines.pop() ?? "";
+        primaryLineBufferRef.current += ev.data;
+        const lines = primaryLineBufferRef.current.split(/\r?\n/);
+        primaryLineBufferRef.current = lines.pop() ?? "";
         for (const line of lines) {
           const parsed = parseTelemetryLine(line);
           if (parsed) {
-            pushSample(parsed);
+            primaryStream.pushSample(parsed);
           }
         }
       })
@@ -260,7 +451,35 @@ export function TelemetryPlotterPanel() {
       isMounted = false;
       unlisten?.();
     };
-  }, [pushSample]);
+  }, [primaryStream.pushSample]);
+
+  // Subscribe to live secondary serial-data-2 events
+  useEffect(() => {
+    let isMounted = true;
+    let unlisten: (() => void) | undefined;
+
+    tauriApi.serial
+      .onDataSecondary((ev) => {
+        secondaryLineBufferRef.current += ev.data;
+        const lines = secondaryLineBufferRef.current.split(/\r?\n/);
+        secondaryLineBufferRef.current = lines.pop() ?? "";
+        for (const line of lines) {
+          const parsed = parseTelemetryLine(line);
+          if (parsed) {
+            secondaryStream.pushSample(parsed);
+          }
+        }
+      })
+      .then((fn) => {
+        if (isMounted) unlisten = fn;
+        else fn();
+      });
+
+    return () => {
+      isMounted = false;
+      unlisten?.();
+    };
+  }, [secondaryStream.pushSample]);
 
   // Mock Hardware Telemetry Simulator
   useEffect(() => {
@@ -268,21 +487,25 @@ export function TelemetryPlotterPanel() {
     let t = 0;
     const timer = window.setInterval(() => {
       t += 0.15;
-      pushSample({
+      primaryStream.pushSample({
         temp: Number((26.5 + Math.sin(t) * 2.4 + (Math.random() - 0.5) * 0.3).toFixed(2)),
         humidity: Number((54.0 + Math.cos(t * 0.6) * 5.0).toFixed(2)),
         rssi: Number((-64 + Math.sin(t * 1.3) * 6.0).toFixed(1)),
       });
+      if (dualMode) {
+        secondaryStream.pushSample({
+          ch0: Number((3.3 + Math.sin(t * 0.9) * 0.25).toFixed(2)),
+          ch1: Number((18.0 + Math.cos(t * 1.1) * 3.5).toFixed(2)),
+        });
+      }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [simulating, pushSample]);
+  }, [simulating, dualMode, primaryStream.pushSample, secondaryStream.pushSample]);
 
   const handleClear = useCallback(() => {
-    samplesRef.current = [];
-    setChannels([]);
-    setLatestValues({});
-    drawChart();
-  }, [drawChart]);
+    primaryStream.clear();
+    secondaryStream.clear();
+  }, [primaryStream.clear, secondaryStream.clear]);
 
   const clearTerminalNonce = useAppStore((s) => s.clearTerminalNonce);
   useEffect(() => {
@@ -292,19 +515,19 @@ export function TelemetryPlotterPanel() {
   }, [clearTerminalNonce, handleClear]);
 
   const handleExportCsv = () => {
-    if (samplesRef.current.length === 0 || channels.length === 0) return;
-    const header = ["sample", ...channels].join(",");
-    const rows = samplesRef.current.map((s, idx) =>
-      [idx, ...channels.map((c) => s[c] ?? "")].join(",")
+    const stamp = Date.now();
+    downloadSamplesCsv(
+      primaryStream.samplesRef.current,
+      primaryStream.channelsRef.current,
+      `fluxon-telemetry-${stamp}.csv`
     );
-    const csv = [header, ...rows].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `fluxon-telemetry-${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (dualMode) {
+      downloadSamplesCsv(
+        secondaryStream.samplesRef.current,
+        secondaryStream.channelsRef.current,
+        `fluxon-telemetry-port2-${stamp}.csv`
+      );
+    }
   };
 
   return (
@@ -345,6 +568,20 @@ export function TelemetryPlotterPanel() {
 
           <button
             type="button"
+            onClick={() => setDualMode((d) => !d)}
+            title="Toggle Dual Telemetry Plotter (Side-by-Side COM ports)"
+            className={`px-2 py-1 rounded text-[11px] font-mono inline-flex items-center gap-1 border transition-colors ${
+              dualMode
+                ? "bg-fluxon-elevated border-fluxon-accent/40 text-fluxon-accent"
+                : "bg-fluxon-bg border-fluxon-border text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <Columns2 className="w-3 h-3" />
+            <span>Dual</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setPaused((p) => !p)}
             title={paused ? "Resume" : "Pause"}
             className="p-1.5 rounded bg-fluxon-bg hover:bg-fluxon-elevated border border-fluxon-border text-fluxon-text"
@@ -376,44 +613,29 @@ export function TelemetryPlotterPanel() {
         </div>
       </div>
 
-      {/* Channel Legend */}
-      {channels.length > 0 && (
-        <div className="px-3 py-1.5 border-b border-fluxon-border bg-fluxon-bg/50 flex items-center gap-2 flex-wrap shrink-0">
-          {channels.map((ch, idx) => {
-            const color = CHANNEL_COLORS[idx % CHANNEL_COLORS.length];
-            const hidden = !!hiddenChannels[ch];
-            const val = latestValues[ch];
-            return (
-              <button
-                key={ch}
-                type="button"
-                onClick={() =>
-                  setHiddenChannels((prev) => ({ ...prev, [ch]: !prev[ch] }))
-                }
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono border transition-opacity ${
-                  hidden
-                    ? "opacity-40 bg-fluxon-bg border-fluxon-border"
-                    : "bg-fluxon-elevated border-fluxon-border"
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: color }}
-                />
-                <span className="text-fluxon-muted">{ch}:</span>
-                <span className="text-fluxon-text font-semibold tabular-nums">
-                  {typeof val === "number" ? val.toFixed(2) : "--"}
-                </span>
-              </button>
-            );
-          })}
+      {/* Single vs Dual Plotter Viewports */}
+      {dualMode ? (
+        <div className="flex-1 min-h-0 p-3 grid grid-cols-2 gap-3 overflow-hidden bg-fluxon-surface">
+          <PlotterViewport
+            stream={primaryStream}
+            windowSize={windowSize}
+            cardHeader={{
+              label: `${selectedPort || "Primary Port"} · ${baudRate}`,
+              connected: serialConnected,
+            }}
+          />
+          <PlotterViewport
+            stream={secondaryStream}
+            windowSize={windowSize}
+            cardHeader={{
+              label: `${secondaryPort || "Secondary Port"} · ${secondaryBaudRate}`,
+              connected: secondaryConnected,
+            }}
+          />
         </div>
+      ) : (
+        <PlotterViewport stream={primaryStream} windowSize={windowSize} />
       )}
-
-      {/* Canvas Plot */}
-      <div ref={containerRef} className="flex-1 bg-fluxon-bg relative overflow-hidden">
-        <canvas ref={canvasRef} className="block w-full h-full" />
-      </div>
     </div>
   );
 }

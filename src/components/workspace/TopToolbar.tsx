@@ -1125,6 +1125,7 @@ export function TopToolbar() {
             type="button"
             onClick={handleCompile}
             disabled={!projectPath || buildState !== "idle"}
+            title={`Compile firmware (${isMac ? "⌘B" : "Ctrl+B"})`}
             className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded hover:bg-fluxon-elevated disabled:opacity-40 text-xs font-medium text-fluxon-muted hover:text-fluxon-text transition-colors"
           >
             {buildState === "compiling" ? (
@@ -1141,6 +1142,11 @@ export function TopToolbar() {
             type="button"
             onClick={() => void handleFlash(false)}
             disabled={!projectPath || buildState !== "idle"}
+            title={
+              projectMode === "micropython"
+                ? "Upload & Run MicroPython script"
+                : `Flash firmware to board (${isMac ? "⌘U" : "Ctrl+U"})`
+            }
             className={`h-7 inline-flex items-center gap-1.5 px-3 bg-fluxon-accent hover:bg-fluxon-accentHover disabled:opacity-50 text-xs font-medium text-white transition-colors ${
               projectMode === "cpp" ? "rounded-l" : "rounded"
             }`}

@@ -10,10 +10,11 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
 pub const BUILD_OUTPUT_EVENT: &str = "build-output";
+pub const BUILD_OUTPUT_CHUNK_EVENT: &str = "build-output-chunk";
 pub const BUILD_FINISHED_EVENT: &str = "build-finished";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -21,6 +22,13 @@ pub const BUILD_FINISHED_EVENT: &str = "build-finished";
 pub struct BuildOutputEvent {
     pub stream: String,
     pub line: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildOutputChunkEvent {
+    pub stream: String,
+    pub chunk: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,6 +44,16 @@ fn emit_build_line(app: &AppHandle, stream: &str, line: impl Into<String>) {
         BuildOutputEvent {
             stream: stream.to_string(),
             line: line.into(),
+        },
+    );
+}
+
+fn emit_build_chunk(app: &AppHandle, stream: &str, chunk: String) {
+    let _ = app.emit(
+        BUILD_OUTPUT_CHUNK_EVENT,
+        BuildOutputChunkEvent {
+            stream: stream.to_string(),
+            chunk,
         },
     );
 }
@@ -74,6 +92,8 @@ async fn run_pio_streaming(
     let mut cmd = Command::new(&pio_bin);
     cmd.current_dir(&project_dir)
         .args(args)
+        .env("PYTHONUNBUFFERED", "1")
+        .env("PLATFORMIO_FORCE_COLOR", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
@@ -88,20 +108,28 @@ async fn run_pio_streaming(
 
     let app_out = app.clone();
     let out_task = tokio::spawn(async move {
-        if let Some(out) = stdout {
-            let mut lines = BufReader::new(out).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                emit_build_line(&app_out, "stdout", line);
+        if let Some(mut out) = stdout {
+            let mut buf = [0u8; 256];
+            while let Ok(n) = out.read(&mut buf).await {
+                if n == 0 {
+                    break;
+                }
+                let text = String::from_utf8_lossy(&buf[..n]).into_owned();
+                emit_build_chunk(&app_out, "stdout", text);
             }
         }
     });
 
     let app_err = app.clone();
     let err_task = tokio::spawn(async move {
-        if let Some(err) = stderr {
-            let mut lines = BufReader::new(err).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                emit_build_line(&app_err, "stderr", line);
+        if let Some(mut err) = stderr {
+            let mut buf = [0u8; 256];
+            while let Ok(n) = err.read(&mut buf).await {
+                if n == 0 {
+                    break;
+                }
+                let text = String::from_utf8_lossy(&buf[..n]).into_owned();
+                emit_build_chunk(&app_err, "stderr", text);
             }
         }
     });
@@ -147,6 +175,92 @@ fn is_network_target(port: &str) -> bool {
     trimmed.parse::<std::net::IpAddr>().is_ok() || trimmed.ends_with(".local")
 }
 
+struct PausedSerialHandles {
+    primary: Option<(String, u32)>,
+    secondary: Option<(String, u32)>,
+}
+
+async fn pause_matching_serial(
+    app: &AppHandle,
+    state: &AppState,
+    target_port: Option<&str>,
+) -> Result<PausedSerialHandles, FluxonError> {
+    let Some(port) = target_port.map(str::trim).filter(|p| !p.is_empty()) else {
+        return Ok(PausedSerialHandles {
+            primary: None,
+            secondary: None,
+        });
+    };
+
+    if is_network_target(port) {
+        return Ok(PausedSerialHandles {
+            primary: None,
+            secondary: None,
+        });
+    }
+
+    let mut paused_primary = None;
+    let mut paused_secondary = None;
+
+    match serial::close_serial(state)? {
+        Some((open_port, baud)) if open_port.eq_ignore_ascii_case(port) => {
+            emit_build_line(
+                app,
+                "system",
+                format!("Paused Serial Monitor on {open_port} (250ms COM release)..."),
+            );
+            paused_primary = Some((open_port, baud));
+        }
+        Some((other_port, baud)) => {
+            let _ = serial::open_serial(app, state, other_port, baud);
+        }
+        None => {}
+    }
+
+    match serial::close_serial_secondary(state)? {
+        Some((open_port, baud)) if open_port.eq_ignore_ascii_case(port) => {
+            emit_build_line(
+                app,
+                "system",
+                format!("Paused Secondary Serial Monitor on {open_port} (250ms COM release)..."),
+            );
+            paused_secondary = Some((open_port, baud));
+        }
+        Some((other_port, baud)) => {
+            let _ = serial::open_serial_secondary(app, state, other_port, baud);
+        }
+        None => {}
+    }
+
+    if paused_primary.is_some() || paused_secondary.is_some() {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+
+    Ok(PausedSerialHandles {
+        primary: paused_primary,
+        secondary: paused_secondary,
+    })
+}
+
+fn resume_paused_serial(
+    app: &AppHandle,
+    state: &AppState,
+    paused: PausedSerialHandles,
+) {
+    if let Some((reconnect_port, baud_rate)) = paused.primary {
+        let _ = app.emit(
+            SERIAL_RECONNECT_EVENT,
+            SerialReconnectEvent {
+                port_name: reconnect_port,
+                baud_rate,
+            },
+        );
+    }
+    if let Some((reconnect_port, baud_rate)) = paused.secondary {
+        let _ = serial::open_serial_secondary(app, state, reconnect_port, baud_rate);
+    }
+}
+
 pub async fn run_pio_target(
     app: &AppHandle,
     state: &AppState,
@@ -155,30 +269,7 @@ pub async fn run_pio_target(
     environment: Option<String>,
     port: Option<String>,
 ) -> Result<bool, FluxonError> {
-    let paused_serial = if let Some(ref p) = port {
-        if !p.trim().is_empty() && !is_network_target(p) {
-            match serial::close_serial(state)? {
-                Some((open_port, baud)) if open_port.eq_ignore_ascii_case(p) => {
-                    emit_build_line(
-                        app,
-                        "system",
-                        format!("Paused Serial Monitor on {open_port} (250ms COM release)..."),
-                    );
-                    tokio::time::sleep(Duration::from_millis(250)).await;
-                    Some((open_port, baud))
-                }
-                Some((other_port, baud)) => {
-                    let _ = serial::open_serial(app, state, other_port, baud);
-                    None
-                }
-                None => None,
-            }
-        } else {
-            None
-        }
-    } else {
-        None
-    };
+    let paused_serial = pause_matching_serial(app, state, port.as_deref()).await?;
 
     let mut args: Vec<String> = vec!["run".to_string()];
     if let Some(env) = environment.as_deref().filter(|e| !e.trim().is_empty()) {
@@ -197,15 +288,7 @@ pub async fn run_pio_target(
     let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     let result = run_pio_streaming(app, state, &project_path, &arg_refs).await;
 
-    if let Some((reconnect_port, baud_rate)) = paused_serial {
-        let _ = app.emit(
-            SERIAL_RECONNECT_EVENT,
-            SerialReconnectEvent {
-                port_name: reconnect_port,
-                baud_rate,
-            },
-        );
-    }
+    resume_paused_serial(app, state, paused_serial);
 
     result
 }
@@ -226,27 +309,8 @@ pub async fn flash_project(
         ));
     }
 
-    // Step 1: Automatic 250ms Serial Handoff if Serial Monitor holds the target port (skip for OTA)
-    let paused_serial = if !is_network_target(&port) {
-        match serial::close_serial(state)? {
-            Some((open_port, baud)) if open_port.eq_ignore_ascii_case(&port) => {
-                emit_build_line(
-                    app,
-                    "system",
-                    format!("Paused Serial Monitor on {open_port} (250ms COM release)..."),
-                );
-                tokio::time::sleep(Duration::from_millis(250)).await;
-                Some((open_port, baud))
-            }
-            Some((other_port, baud)) => {
-                let _ = serial::open_serial(app, state, other_port, baud);
-                None
-            }
-            None => None,
-        }
-    } else {
-        None
-    };
+    // Step 1: Automatic 250ms Serial Handoff if primary or secondary Serial Monitor holds the target port (skip for OTA)
+    let paused_serial = pause_matching_serial(app, state, Some(&port)).await?;
 
     // Step 2: Run PlatformIO upload
     let mut args: Vec<String> = vec!["run".to_string()];
@@ -268,16 +332,8 @@ pub async fn flash_project(
     let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     let result = run_pio_streaming(app, state, &project_path, &arg_refs).await;
 
-    // Step 3: Emit reconnect request so frontend reopens Serial Monitor
-    if let Some((reconnect_port, baud_rate)) = paused_serial {
-        let _ = app.emit(
-            SERIAL_RECONNECT_EVENT,
-            SerialReconnectEvent {
-                port_name: reconnect_port,
-                baud_rate,
-            },
-        );
-    }
+    // Step 3: Reconnect any paused Serial Monitor handles
+    resume_paused_serial(app, state, paused_serial);
 
     result
 }
@@ -297,22 +353,7 @@ pub async fn erase_flash(
         ));
     }
 
-    let paused_serial = match serial::close_serial(state)? {
-        Some((open_port, baud)) if open_port.eq_ignore_ascii_case(&port) => {
-            emit_build_line(
-                app,
-                "system",
-                format!("Paused Serial Monitor on {open_port} (250ms COM release)..."),
-            );
-            tokio::time::sleep(Duration::from_millis(250)).await;
-            Some((open_port, baud))
-        }
-        Some((other_port, baud)) => {
-            let _ = serial::open_serial(app, state, other_port, baud);
-            None
-        }
-        None => None,
-    };
+    let paused_serial = pause_matching_serial(app, state, Some(&port)).await?;
 
     let result = if let Some(env) = environment.as_deref().filter(|e| !e.trim().is_empty()) {
         run_pio_streaming(
@@ -332,15 +373,7 @@ pub async fn erase_flash(
         .await
     };
 
-    if let Some((reconnect_port, baud_rate)) = paused_serial {
-        let _ = app.emit(
-            SERIAL_RECONNECT_EVENT,
-            SerialReconnectEvent {
-                port_name: reconnect_port,
-                baud_rate,
-            },
-        );
-    }
+    resume_paused_serial(app, state, paused_serial);
 
     result
 }

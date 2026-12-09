@@ -6,7 +6,7 @@
 
 **Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython — built with Rust & Tauri v2.**
 
-[![Release](https://img.shields.io/badge/release-v1.5.2-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
+[![Release](https://img.shields.io/badge/release-v1.6.0-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%20(Universal)%20%C2%B7%20Linux%20(deb%20%2F%20AppImage%20%2F%20rpm)-181b22?style=flat-square&labelColor=0c0d10)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
 [![Stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2-181b22?style=flat-square&labelColor=0c0d10)](#build-from-source--project-architecture)
@@ -24,8 +24,8 @@
 ## Quick Start in 60 Seconds
 
 1. **Download & Run:** Grab the Windows installer (`.exe` / `.msi`) or Linux package (`.deb` / `.rpm` / `.AppImage`) from [Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest).
-2. **Open or Scaffold:** Create an ESP32, STM32, Arduino, or MicroPython project—Fluxon provisions isolated Python 3.12 + PlatformIO automatically via bundled `uv`.
-3. **Compile & Flash:** Plug in your board (auto-detected via USB VID/PID) and click **Flash**—or push wirelessly over Wi-Fi OTA.
+2. **Open or Scaffold:** Create an ESP32, STM32, Arduino, or MicroPython project instantly with native Rust scaffolding—Fluxon syncs isolated Python 3.12 + PlatformIO in the background via bundled `uv`.
+3. **Compile & Flash:** Plug in your board (remembered per editor tab via COM port binding), and click **Flash**—Fluxon auto-releases held serial ports, streams live unbuffered `esptool` progress with `BOOT` button prompts, or pushes wirelessly over Wi-Fi OTA.
 
 > [!TIP]
 > Press `Ctrl+K` (`⌘K` on macOS) anywhere in Fluxon to open the Command Palette for instant access to boards, snapshots, snippets, and tools.
@@ -41,7 +41,8 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
 | **RAM & Startup Footprint** | Lightweight native WebView2 + Rust backend + **Lite Mode** for low-end laptops | Heavy Electron runtime + multiple extension hosts | Electron / Theia runtime |
 | **Toolchain Setup** | Zero-config isolated Python 3.12 via bundled `uv` + automatic PlatformIO Core & `mpremote` | Manual Python / extension setup; frequent `PATH` conflicts | Board Manager downloads, no native PlatformIO / MicroPython |
 | **Built-In Hardware Tooling** | Zoomable/pannable Pinout Viewer + **Visual Custom Board Builder**, LittleFS/SPIFFS Uploader, Wireless OTA (mDNS), Crash Decoder, Memory Map & Calculators | Requires separate third-party extensions or CLI scripts | Basic Board/Library Manager only |
-| **Debugging & Telemetry** | Unified bottom drawer: **Build Output**, **Serial Monitor** (timestamps, ASCII/HEX, `.log`, DTR/RTS, Macros), and real-time **Serial Plotter** | Separate terminal tabs; no built-in multi-channel plotter | Basic Serial Monitor + simple Plotter |
+| **Debugging & Telemetry** | Unified bottom drawer: **Build Output** (unbuffered `esptool` progress + `BOOT` prompt), **Dual Serial Monitor** (60 FPS buffered, `Ctrl+C` copy, ASCII/HEX, `.log`, DTR/RTS, Macros), and **Split Dual Serial Plotter** | Separate terminal tabs; no built-in dual-port plotter | Basic Serial Monitor + simple Plotter |
+| **Workspace & Ribbon** | **Fusion-inspired CAD Top Ribbon** with shortcut tooltips, **Explorer drag-and-drop** file/folder moving, and **per-tab COM port & environment memory** | Cluttered sidebars; no per-file COM port memory | Minimal toolbar |
 
 ---
 
@@ -113,6 +114,11 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
 
 ## Download & Installation Guide
 
+### Platform Support
+
+- **Windows (x64):** Tested and verified on hardware.
+- **Linux (x64 / ARM64) & macOS (Apple Silicon / Intel) — Beta:** Built via cross-platform Tauri/Rust CI, not yet hand-tested on physical hardware; bug reports and feedback welcome.
+
 ### Windows Installation
 
 Download the latest standalone Windows `.exe` (NSIS) or `.msi` installer from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)**.
@@ -123,12 +129,12 @@ Download the latest standalone Windows `.exe` (NSIS) or `.msi` installer from **
 To verify your download against the `SHA256SUMS.txt` file attached to each release:
 
 ```powershell
-certutil -hashfile Fluxon_1.5.2_x64-setup.exe SHA256
+certutil -hashfile Fluxon_1.6.0_x64-setup.exe SHA256
 ```
 
-### macOS Installation (Universal Apple Silicon + Intel)
+### macOS Installation (Universal Apple Silicon + Intel — Beta)
 
-Download the universal `.dmg` (`Fluxon_1.5.2_universal.dmg`) from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)** (checksums in `SHA256SUMS-macos.txt`). Drag **Fluxon.app** into **Applications**.
+Download the universal `.dmg` (`Fluxon_1.6.0_universal.dmg`) from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)** (checksums in `SHA256SUMS-macos.txt`). Drag **Fluxon.app** into **Applications**.
 
 > [!NOTE]
 > **macOS Gatekeeper:** Because Fluxon is an open-source release without a paid Apple Developer ID signature yet, run `xattr -cr /Applications/Fluxon.app` in Terminal if macOS warns on first launch.

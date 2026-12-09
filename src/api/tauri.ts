@@ -5,6 +5,7 @@ import type {
   AppSettings,
   BootstrapProgressEvent,
   BuildFinishedEvent,
+  BuildOutputChunkEvent,
   BuildOutputEvent,
   ClangdStatus,
   ConnectionDoctorReport,
@@ -28,6 +29,7 @@ import type {
   PioPlatformInfo,
   ProjectSummary,
   SerialDataEvent,
+  ToolchainSyncEvent,
   SerialPortInfo,
   SerialReconnectEvent,
   SnapshotInfo,
@@ -60,6 +62,12 @@ export const tauriApi = {
       listen<BootstrapProgressEvent>("engine-bootstrap-progress", (event) =>
         handler(event.payload)
       ),
+    onToolchainSync: (
+      handler: (event: ToolchainSyncEvent) => void
+    ): Promise<UnlistenFn> =>
+      listen<ToolchainSyncEvent>("toolchain-sync-status", (event) =>
+        handler(event.payload)
+      ),
   },
 
   project: {
@@ -83,6 +91,8 @@ export const tauriApi = {
     createFolder: (path: string) => invoke<void>("create_folder", { path }),
     renameFile: (oldPath: string, newPath: string) =>
       invoke<void>("rename_file", { oldPath, newPath }),
+    moveWorkspaceEntry: (sourcePath: string, targetDir: string) =>
+      invoke<string>("move_workspace_entry", { sourcePath, targetDir }),
     revealInExplorer: (path: string) =>
       invoke<void>("reveal_in_explorer", { path }),
     loadWorkspaceConfig: (projectPath: string) =>
@@ -141,6 +151,12 @@ export const tauriApi = {
       }),
     onOutput: (handler: (event: BuildOutputEvent) => void): Promise<UnlistenFn> =>
       listen<BuildOutputEvent>("build-output", (event) => handler(event.payload)),
+    onOutputChunk: (
+      handler: (event: BuildOutputChunkEvent) => void
+    ): Promise<UnlistenFn> =>
+      listen<BuildOutputChunkEvent>("build-output-chunk", (event) =>
+        handler(event.payload)
+      ),
     onFinished: (
       handler: (event: BuildFinishedEvent) => void
     ): Promise<UnlistenFn> =>

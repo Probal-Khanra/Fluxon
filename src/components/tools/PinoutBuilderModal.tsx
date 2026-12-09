@@ -408,6 +408,8 @@ export function PinoutBuilderModal({
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    onFocus={(e) => e.target.select()}
+                    onMouseDown={(e) => e.stopPropagation()}
                     placeholder="ESP32-S3 SuperMini"
                     className="w-full px-2.5 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text focus:outline-none focus:border-fluxon-accent"
                   />

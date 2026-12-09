@@ -115,6 +115,17 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     void loadCommunityRegistries();
   }, [isOpen, setCustomThemes]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const persistSettings = async (next: AppSettings) => {

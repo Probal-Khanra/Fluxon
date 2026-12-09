@@ -3,6 +3,8 @@ import {
   ChevronDown,
   ChevronRight,
   Cpu,
+  Eye,
+  EyeOff,
   FileCode2,
   FilePlus,
   Folder,
@@ -32,6 +34,13 @@ interface TreeItemProps {
   onContextMenu: (e: React.MouseEvent, node: FileNode) => void;
   gitStatusMap: Map<string, string>;
   projectPath: string | null;
+  draggedPath: string | null;
+  dropTargetDir: string | null;
+  onDragStartEntry: (path: string) => void;
+  onDragEndEntry: () => void;
+  onDragOverDir: (e: React.DragEvent, dirPath: string) => void;
+  onDragLeaveDir: (dirPath: string) => void;
+  onDropOnDir: (e: React.DragEvent, dirPath: string) => void;
 }
 
 function TreeItem({
@@ -50,11 +59,22 @@ function TreeItem({
   onContextMenu,
   gitStatusMap,
   projectPath,
+  draggedPath,
+  dropTargetDir,
+  onDragStartEntry,
+  onDragEndEntry,
+  onDragOverDir,
+  onDragLeaveDir,
+  onDropOnDir,
 }: TreeItemProps) {
-  const [expanded, setExpanded] = useState(depth < 1);
+  const [expanded, setExpanded] = useState(
+    depth === 0 && node.isDir && node.name.toLowerCase() === "src"
+  );
   const isFileSelected = !node.isDir && node.path === activeTabPath;
   const isFolderSelected = node.isDir && node.path === selectedFolderPath;
   const isRenaming = renamingPath === node.path;
+  const isDropTarget = node.isDir && dropTargetDir === node.path;
+  const isDragging = draggedPath === node.path;
 
   const gitBadge = (() => {
     if (node.isDir || !projectPath) return null;
@@ -78,13 +98,38 @@ function TreeItem({
   return (
     <div>
       <div
+        draggable={!isRenaming}
+        onDragStart={(e) => {
+          e.stopPropagation();
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", node.path);
+          onDragStartEntry(node.path);
+        }}
+        onDragEnd={() => onDragEndEntry()}
+        onDragOver={(e) => {
+          if (node.isDir) {
+            onDragOverDir(e, node.path);
+          }
+        }}
+        onDragLeave={() => {
+          if (node.isDir) {
+            onDragLeaveDir(node.path);
+          }
+        }}
+        onDrop={(e) => {
+          if (node.isDir) {
+            onDropOnDir(e, node.path);
+          }
+        }}
         className={`group flex items-center justify-between pr-2 py-1 cursor-pointer text-xs select-none transition-colors border-l-2 ${
-          isFileSelected
+          isDropTarget
+            ? "bg-[#38bdf8]/15 border-[#38bdf8] ring-1 ring-inset ring-[#38bdf8]/60 text-fluxon-text"
+            : isFileSelected
             ? "bg-fluxon-accent/15 border-fluxon-accent text-fluxon-text"
             : isFolderSelected
             ? "bg-fluxon-accent/10 border-fluxon-accent/70 text-fluxon-text"
             : "border-transparent text-fluxon-muted hover:bg-fluxon-elevated/70 hover:text-fluxon-text"
-        }`}
+        } ${isDragging ? "opacity-50" : ""}`}
         style={{ paddingLeft: `${depth * 12 + 8}px` }}
         onClick={handleClick}
         onContextMenu={(e) => onContextMenu(e, node)}
@@ -127,6 +172,8 @@ function TreeItem({
                 autoFocus
                 value={renameValue}
                 onChange={(e) => onRenameChange(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onMouseDown={(e) => e.stopPropagation()}
                 onBlur={onRenameCancel}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") onRenameCancel();
@@ -189,6 +236,13 @@ function TreeItem({
               onContextMenu={onContextMenu}
               gitStatusMap={gitStatusMap}
               projectPath={projectPath}
+              draggedPath={draggedPath}
+              dropTargetDir={dropTargetDir}
+              onDragStartEntry={onDragStartEntry}
+              onDragEndEntry={onDragEndEntry}
+              onDragOverDir={onDragOverDir}
+              onDragLeaveDir={onDragLeaveDir}
+              onDropOnDir={onDropOnDir}
             />
           ))}
         </div>
@@ -205,6 +259,7 @@ export function FileTree() {
   const activeTabPath = useProjectStore((s) => s.activeTabPath);
   const openFile = useProjectStore((s) => s.openFile);
   const closeTab = useProjectStore((s) => s.closeTab);
+  const updateMovedEntryTabs = useProjectStore((s) => s.updateMovedEntryTabs);
   const refreshFileTree = useProjectStore((s) => s.refreshFileTree);
 
   const [creatingMode, setCreatingMode] = useState<"file" | "folder" | null>(
@@ -223,6 +278,9 @@ export function FileTree() {
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gitStatusMap, setGitStatusMap] = useState<Map<string, string>>(new Map());
+  const [draggedPath, setDraggedPath] = useState<string | null>(null);
+  const [dropTargetDir, setDropTargetDir] = useState<string | null>(null);
+  const [showHiddenFolders, setShowHiddenFolders] = useState(false);
 
   useEffect(() => {
     if (!projectPath) {
@@ -358,6 +416,46 @@ export function FileTree() {
     return lastSep > 0 ? fullPath.slice(0, lastSep) : projectPath || "";
   };
 
+  const handleDragOverDir = (e: React.DragEvent, dirPath: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "move";
+    if (dropTargetDir !== dirPath) {
+      setDropTargetDir(dirPath);
+    }
+  };
+
+  const handleDragLeaveDir = (dirPath: string) => {
+    if (dropTargetDir === dirPath) {
+      setDropTargetDir(null);
+    }
+  };
+
+  const handleDropOnDir = async (e: React.DragEvent, targetDirPath: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTargetDir(null);
+    const sourcePath = e.dataTransfer.getData("text/plain") || draggedPath;
+    setDraggedPath(null);
+    if (!sourcePath || sourcePath === targetDirPath) return;
+    if (getParentDir(sourcePath) === targetDirPath) return;
+
+    setError(null);
+    try {
+      const nextPath = await tauriApi.project.moveWorkspaceEntry(
+        sourcePath,
+        targetDirPath
+      );
+      updateMovedEntryTabs(sourcePath, nextPath);
+      if (selectedFolderPath === sourcePath) {
+        setSelectedFolderPath(nextPath);
+      }
+      await refreshFileTree();
+    } catch (err) {
+      setError(formatTauriError(err));
+    }
+  };
+
   return (
     <div className="h-full w-full bg-fluxon-surface flex flex-col overflow-hidden relative">
       <div className="h-8 px-3 border-b border-fluxon-border flex items-center justify-between shrink-0">
@@ -391,6 +489,26 @@ export function FileTree() {
           </button>
           <button
             type="button"
+            onClick={() => setShowHiddenFolders((v) => !v)}
+            title={
+              showHiddenFolders
+                ? "Hide dotfiles & empty PlatformIO folders"
+                : "Show hidden / PlatformIO folders"
+            }
+            className={`p-1 rounded hover:bg-fluxon-elevated transition-colors ${
+              showHiddenFolders
+                ? "text-fluxon-accent"
+                : "text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            {showHiddenFolders ? (
+              <Eye className="w-3.5 h-3.5" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => void refreshFileTree()}
             title="Refresh Explorer"
             className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
@@ -414,6 +532,8 @@ export function FileTree() {
             autoFocus
             value={newItemName}
             onChange={(e) => setNewItemName(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onMouseDown={(e) => e.stopPropagation()}
             placeholder={
               creatingMode === "folder" ? "folder_name" : "new_file.h"
             }
@@ -432,15 +552,43 @@ export function FileTree() {
       )}
 
       <div
-        className="flex-1 overflow-y-auto py-1"
+        className={`flex-1 overflow-y-auto py-1 transition-colors ${
+          projectPath && dropTargetDir === projectPath
+            ? "ring-1 ring-inset ring-[#38bdf8]/60 bg-[#38bdf8]/5"
+            : ""
+        }`}
         onClick={() => setSelectedFolderPath(null)}
+        onDragOver={(e) => {
+          if (projectPath) handleDragOverDir(e, projectPath);
+        }}
+        onDragLeave={() => {
+          if (projectPath) handleDragLeaveDir(projectPath);
+        }}
+        onDrop={(e) => {
+          if (projectPath) void handleDropOnDir(e, projectPath);
+        }}
       >
-        {fileTree.length === 0 ? (
-          <div className="p-4 text-xs text-fluxon-dim font-mono text-center">
-            No files found
-          </div>
-        ) : (
-          fileTree.map((node) => (
+        {(() => {
+          const visibleTree = showHiddenFolders
+            ? fileTree
+            : fileTree.filter((node) => {
+                const lower = node.name.toLowerCase();
+                if (lower.startsWith(".")) return false;
+                if (
+                  node.isDir &&
+                  (lower === "include" || lower === "lib" || lower === "test") &&
+                  (!node.children || node.children.length === 0)
+                ) {
+                  return false;
+                }
+                return true;
+              });
+          return visibleTree.length === 0 ? (
+            <div className="p-4 text-xs text-fluxon-dim font-mono text-center">
+              No files found
+            </div>
+          ) : (
+            visibleTree.map((node) => (
             <TreeItem
               key={node.path}
               node={node}
@@ -457,6 +605,16 @@ export function FileTree() {
               onDeleteNode={(n) => void handleDeleteNode(n)}
               gitStatusMap={gitStatusMap}
               projectPath={projectPath}
+              draggedPath={draggedPath}
+              dropTargetDir={dropTargetDir}
+              onDragStartEntry={setDraggedPath}
+              onDragEndEntry={() => {
+                setDraggedPath(null);
+                setDropTargetDir(null);
+              }}
+              onDragOverDir={handleDragOverDir}
+              onDragLeaveDir={handleDragLeaveDir}
+              onDropOnDir={(e, dir) => void handleDropOnDir(e, dir)}
               onContextMenu={(e, n) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -464,7 +622,8 @@ export function FileTree() {
               }}
             />
           ))
-        )}
+          );
+        })()}
       </div>
 
       {contextMenu && (

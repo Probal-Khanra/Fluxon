@@ -12,6 +12,49 @@ import type {
   SerialPortInfo,
 } from "@/types";
 
+export interface TabTargetPreference {
+  port?: string;
+  env?: string;
+}
+
+function getTabTargetsStorageKey(projectPath: string): string {
+  return `fluxon:tab-targets:${projectPath}`;
+}
+
+function loadTabTargetMap(projectPath: string): Record<string, TabTargetPreference> {
+  try {
+    const raw = localStorage.getItem(getTabTargetsStorageKey(projectPath));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistTabTargetMap(
+  projectPath: string | null,
+  map: Record<string, TabTargetPreference>
+) {
+  if (!projectPath) return;
+  try {
+    localStorage.setItem(getTabTargetsStorageKey(projectPath), JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function parsePortDirective(content: string): string | undefined {
+  const firstLines = content.split(/\r?\n/).slice(0, 5);
+  for (const line of firstLines) {
+    const match = line.match(/^\s*(?:\/\/|#)\s*@port\s+([^\s]+)/i);
+    if (match?.[1]) {
+      return match[1];
+    }
+  }
+  return undefined;
+}
+
 export function detectLanguage(fileName: string): string {
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".cpp") || lower.endsWith(".cc") || lower.endsWith(".cxx"))
@@ -54,6 +97,9 @@ interface ProjectStoreState {
   selectedPortVid: number | null;
   selectedPortPid: number | null;
   baudRate: number;
+  secondaryPort: string;
+  secondaryBaudRate: number;
+  secondaryConnected: boolean;
   boardEnv: string | null;
   pioEnvs: string[];
   serialMacros: SerialMacro[];
@@ -62,6 +108,7 @@ interface ProjectStoreState {
   serialConnected: boolean;
   buildState: BuildState;
   terminalTab: "build" | "serial" | "plotter";
+  tabTargetMap: Record<string, TabTargetPreference>;
   jumpRequest: { path: string; line: number; column?: number; nonce: number } | null;
   insertSnippetRequest: { code: string; nonce: number } | null;
 
@@ -69,7 +116,11 @@ interface ProjectStoreState {
   setSelectedPort: (port: string, vid?: number | null, pid?: number | null) => void;
   resolvePreferredPort: (ports: SerialPortInfo[]) => void;
   setBaudRate: (baud: number) => void;
+  setSecondaryPort: (port: string) => void;
+  setSecondaryBaudRate: (baud: number) => void;
+  setSecondaryConnected: (connected: boolean) => void;
   setBoardEnv: (env: string | null) => void;
+  updateMovedEntryTabs: (oldPath: string, newPath: string) => void;
   setSerialMacros: (macros: SerialMacro[]) => void;
   setOtaPassword: (password: string | null) => void;
   addManualOtaIp: (ip: string) => void;
@@ -101,6 +152,9 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   selectedPortVid: null,
   selectedPortPid: null,
   baudRate: 115200,
+  secondaryPort: "",
+  secondaryBaudRate: 115200,
+  secondaryConnected: false,
   boardEnv: null,
   pioEnvs: [],
   serialMacros: [],
@@ -109,17 +163,59 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   serialConnected: false,
   buildState: "idle",
   terminalTab: "build",
+  tabTargetMap: {},
   jumpRequest: null,
   insertSnippetRequest: null,
 
-  setActiveTabPath: (activeTabPath) => set({ activeTabPath }),
+  setActiveTabPath: (activeTabPath) => {
+    set({ activeTabPath });
+    if (!activeTabPath) return;
+    const { openTabs, tabTargetMap, pioEnvs } = get();
+    const tab = openTabs.find((t) => t.path === activeTabPath);
+    const pref = tabTargetMap[activeTabPath];
+    const directivePort = tab ? parsePortDirective(tab.content) : undefined;
+    const targetPort = directivePort ?? pref?.port;
+
+    const updates: Partial<ProjectStoreState> = {};
+    if (targetPort) {
+      const connectedPorts = useAppStore.getState().ports;
+      const matched = connectedPorts.find((p) => p.portName === targetPort);
+      if (matched) {
+        updates.selectedPort = matched.portName;
+        updates.selectedPortVid = matched.vid ?? null;
+        updates.selectedPortPid = matched.pid ?? null;
+      } else if (targetPort.startsWith("ota:")) {
+        updates.selectedPort = targetPort;
+        updates.selectedPortVid = null;
+        updates.selectedPortPid = null;
+      }
+    }
+    if (pref?.env && (pioEnvs.length === 0 || pioEnvs.includes(pref.env))) {
+      updates.boardEnv = pref.env;
+    }
+    if (Object.keys(updates).length > 0) {
+      set(updates);
+      void get().persistWorkspaceConfig();
+    }
+  },
 
   setSelectedPort: (selectedPort, vid, pid) => {
-    set((state) => ({
-      selectedPort,
-      selectedPortVid: vid !== undefined ? vid : state.selectedPortVid,
-      selectedPortPid: pid !== undefined ? pid : state.selectedPortPid,
-    }));
+    set((state) => {
+      const nextMap = { ...state.tabTargetMap };
+      if (state.activeTabPath) {
+        nextMap[state.activeTabPath] = {
+          ...nextMap[state.activeTabPath],
+          port: selectedPort || undefined,
+        };
+        persistTabTargetMap(state.projectPath, nextMap);
+      }
+      return {
+        selectedPort,
+        selectedPortVid: vid !== undefined ? vid : state.selectedPortVid,
+        selectedPortPid: pid !== undefined ? pid : state.selectedPortPid,
+        tabTargetMap: nextMap,
+      };
+    });
     void get().persistWorkspaceConfig();
   },
 
@@ -159,9 +255,64 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     void get().persistWorkspaceConfig();
   },
 
+  setSecondaryPort: (secondaryPort) => set({ secondaryPort }),
+  setSecondaryBaudRate: (secondaryBaudRate) => set({ secondaryBaudRate }),
+  setSecondaryConnected: (secondaryConnected) => set({ secondaryConnected }),
+
   setBoardEnv: (boardEnv) => {
-    set({ boardEnv });
+    set((state) => {
+      const nextMap = { ...state.tabTargetMap };
+      if (state.activeTabPath) {
+        nextMap[state.activeTabPath] = {
+          ...nextMap[state.activeTabPath],
+          env: boardEnv || undefined,
+        };
+        persistTabTargetMap(state.projectPath, nextMap);
+      }
+      return { boardEnv, tabTargetMap: nextMap };
+    });
     void get().persistWorkspaceConfig();
+  },
+
+  updateMovedEntryTabs: (oldPath, newPath) => {
+    set((state) => {
+      const sepOldSlash = `${oldPath}/`;
+      const sepOldBack = `${oldPath}\\`;
+      const remapPath = (p: string): string | null => {
+        if (p === oldPath) return newPath;
+        if (p.startsWith(sepOldSlash) || p.startsWith(sepOldBack)) {
+          return `${newPath}${p.slice(oldPath.length)}`;
+        }
+        return null;
+      };
+
+      const nextTabs = state.openTabs.map((tab) => {
+        const remapped = remapPath(tab.path);
+        if (!remapped) return tab;
+        const nextName = remapped.split(/[/\\]/).pop() || tab.name;
+        return {
+          ...tab,
+          path: remapped,
+          name: nextName,
+          language: detectLanguage(nextName),
+        };
+      });
+
+      const remappedActive = state.activeTabPath ? remapPath(state.activeTabPath) : null;
+      const nextActiveTabPath = remappedActive ?? state.activeTabPath;
+
+      const nextMap: Record<string, TabTargetPreference> = {};
+      for (const [k, v] of Object.entries(state.tabTargetMap)) {
+        nextMap[remapPath(k) ?? k] = v;
+      }
+      persistTabTargetMap(state.projectPath, nextMap);
+
+      return {
+        openTabs: nextTabs,
+        activeTabPath: nextActiveTabPath,
+        tabTargetMap: nextMap,
+      };
+    });
   },
 
   setSerialMacros: (serialMacros) => {
@@ -210,6 +361,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       projectMode: project.kind,
       openTabs: [],
       activeTabPath: null,
+      tabTargetMap: loadTabTargetMap(project.path),
       buildState: "idle",
     });
 
@@ -273,7 +425,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   openFile: async (path, name) => {
     const existing = get().openTabs.find((t) => t.path === path);
     if (existing) {
-      set({ activeTabPath: path });
+      get().setActiveTabPath(path);
       return;
     }
 
@@ -287,24 +439,30 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     };
     set((state) => ({
       openTabs: [...state.openTabs, tab],
-      activeTabPath: path,
     }));
+    get().setActiveTabPath(path);
 
     if (tab.language === "cpp" || tab.language === "c") {
       lspClient.didOpen(path, tab.language, content);
     }
   },
 
-  closeTab: (path) =>
+  closeTab: (path) => {
+    let nextActiveToApply: string | null = null;
     set((state) => {
       const nextTabs = state.openTabs.filter((t) => t.path !== path);
       let nextActive = state.activeTabPath;
       if (state.activeTabPath === path) {
         nextActive =
           nextTabs.length > 0 ? nextTabs[nextTabs.length - 1].path : null;
+        nextActiveToApply = nextActive;
       }
       return { openTabs: nextTabs, activeTabPath: nextActive };
-    }),
+    });
+    if (nextActiveToApply) {
+      get().setActiveTabPath(nextActiveToApply);
+    }
+  },
 
   updateTabContent: (path, content) => {
     lspClient.didChange(path, content);
@@ -377,6 +535,7 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
       fileTree: [],
       openTabs: [],
       activeTabPath: null,
+      tabTargetMap: {},
       serialConnected: false,
       buildState: "idle",
     });

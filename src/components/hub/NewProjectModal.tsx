@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -267,6 +267,17 @@ export function NewProjectModal({
     customBoard.trim() || !activeBoardObj
       ? ["arduino", "espidf", "stm32cube"]
       : activeBoardObj.frameworks;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -537,13 +548,28 @@ export function NewProjectModal({
                   <label className="block text-xs font-mono text-fluxon-muted mb-1">
                     Project Name
                   </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="my-firmware"
-                    className="w-full px-3 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      placeholder="my-firmware"
+                      className="w-full pl-3 pr-7 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent"
+                    />
+                    {name && (
+                      <button
+                        type="button"
+                        onClick={() => setName("")}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        title="Clear project name"
+                        className="absolute right-2 text-fluxon-dim hover:text-fluxon-text transition-colors"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-mono text-fluxon-muted mb-1">
@@ -554,6 +580,8 @@ export function NewProjectModal({
                       type="text"
                       value={parentDir}
                       onChange={(e) => setParentDir(e.target.value)}
+                      onFocus={(e) => e.target.select()}
+                      onMouseDown={(e) => e.stopPropagation()}
                       placeholder="Choose folder..."
                       className="flex-1 min-w-0 px-3 py-1.5 rounded bg-fluxon-bg border border-fluxon-border text-xs font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-fluxon-accent"
                     />

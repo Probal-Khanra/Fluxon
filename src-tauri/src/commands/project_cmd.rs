@@ -4,7 +4,7 @@ use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 use tokio::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -177,6 +177,123 @@ fn upsert_recent_project(state: &AppState, summary: &ProjectSummary) -> Result<(
     Ok(())
 }
 
+pub const TOOLCHAIN_SYNC_EVENT: &str = "toolchain-sync-status";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolchainSyncEvent {
+    pub status: String,
+    pub message: String,
+}
+
+fn cleanup_pio_boilerplate_readmes(project_dir: &Path) {
+    for rel in ["include/README", "lib/README", "test/README"] {
+        let p = project_dir.join(rel);
+        if p.exists() {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+fn infer_pio_platform(board: &str, framework: Option<&str>) -> Option<&'static str> {
+    let b = board.trim().to_ascii_lowercase();
+    if b.contains("esp32")
+        || b.starts_with("esp-")
+        || b.contains("m5stack")
+        || b.contains("lolin_s")
+        || b.contains("ttgo")
+        || b.contains("xiao_esp32")
+    {
+        return Some("espressif32");
+    }
+    if b.contains("esp8266") || b.contains("nodemcu") || b.contains("d1_mini") {
+        return Some("espressif8266");
+    }
+    if b.contains("stm32")
+        || b.contains("bluepill")
+        || b.contains("blackpill")
+        || b.contains("nucleo")
+    {
+        return Some("ststm32");
+    }
+    if b.contains("pico") || b.contains("rp2040") {
+        return Some("raspberrypi");
+    }
+    if b.contains("teensy") {
+        return Some("teensy");
+    }
+    if b.contains("nrf52") {
+        return Some("nordicnrf52");
+    }
+    if b == "uno"
+        || b.contains("nanoatmega")
+        || b.contains("megaatmega")
+        || b.contains("leonardo")
+        || b.contains("attiny")
+        || b.contains("pro16mhz")
+        || b.contains("pro8mhz")
+    {
+        return Some("atmelavr");
+    }
+    if let Some(fw) = framework {
+        let f = fw.trim().to_ascii_lowercase();
+        if f == "espidf" {
+            return Some("espressif32");
+        }
+        if f == "stm32cube" {
+            return Some("ststm32");
+        }
+    }
+    None
+}
+
+fn scaffold_cpp_project_instant(
+    project_dir: &Path,
+    board: &str,
+    framework: Option<&str>,
+) -> Result<bool, FluxonError> {
+    for sub in ["src", "include", "lib", "test"] {
+        std::fs::create_dir_all(project_dir.join(sub)).map_err(|e| {
+            FluxonError::io(
+                "commands::project_cmd",
+                format!("Failed to create {sub} directory"),
+                e,
+            )
+        })?;
+    }
+
+    let fw = framework
+        .map(str::trim)
+        .filter(|f| !f.is_empty())
+        .unwrap_or("arduino");
+    let env_name: String = board
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+        .collect();
+    let safe_env = if env_name.is_empty() { "default" } else { &env_name };
+
+    let inferred_platform = infer_pio_platform(board, Some(fw));
+    let ini_content = if let Some(platform) = inferred_platform {
+        format!(
+            "; PlatformIO Project Configuration File\n[env:{safe_env}]\nplatform = {platform}\nboard = {board}\nframework = {fw}\nmonitor_speed = 115200\n"
+        )
+    } else {
+        format!(
+            "; PlatformIO Project Configuration File\n[env:{safe_env}]\nboard = {board}\nframework = {fw}\nmonitor_speed = 115200\n"
+        )
+    };
+
+    let ini_path = project_dir.join("platformio.ini");
+    if !ini_path.exists() {
+        std::fs::write(&ini_path, ini_content).map_err(|e| {
+            FluxonError::io("commands::project_cmd", "Failed to write platformio.ini", e)
+        })?;
+    }
+
+    cleanup_pio_boilerplate_readmes(project_dir);
+    Ok(inferred_platform.is_some())
+}
+
 async fn run_pio_init(
     state: &AppState,
     project_dir: &Path,
@@ -232,6 +349,7 @@ async fn run_pio_init(
         .with_details(detail));
     }
 
+    cleanup_pio_boilerplate_readmes(project_dir);
     Ok(())
 }
 
@@ -303,6 +421,7 @@ pub async fn remove_recent_project(
 #[tauri::command]
 pub async fn create_project(
     request: CreateProjectRequest,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<ProjectSummary, FluxonError> {
     let name = request.name.trim();
@@ -335,25 +454,17 @@ pub async fn create_project(
         FluxonError::io("commands::project_cmd", "Failed to create project directory", e)
     })?;
 
+    let mut should_bg_sync_cpp = false;
+    let mut bg_needs_pio_init = false;
+
     match request.kind {
         ProjectKind::Cpp => {
-            if let Err(err) = run_pio_init(
-                &state,
-                &project_dir,
-                &request.board,
-                request.framework.as_deref(),
-            )
-            .await
-            {
-                logger::log_error(&state.app_data_dir, &err);
-                return Err(err);
-            }
+            let has_platform =
+                scaffold_cpp_project_instant(&project_dir, &request.board, request.framework.as_deref())?;
+            should_bg_sync_cpp = true;
+            bg_needs_pio_init = !has_platform;
 
             let src_dir = project_dir.join("src");
-            std::fs::create_dir_all(&src_dir).map_err(|e| {
-                FluxonError::io("commands::project_cmd", "Failed to create src directory", e)
-            })?;
-
             let main_cpp = src_dir.join("main.cpp");
             if !main_cpp.exists() {
                 let fw = request.framework.as_deref().unwrap_or("arduino");
@@ -406,8 +517,8 @@ pub async fn create_project(
         name: name.to_string(),
         path: project_dir.to_string_lossy().to_string(),
         kind: request.kind,
-        board: request.board,
-        framework: request.framework,
+        board: request.board.clone(),
+        framework: request.framework.clone(),
         last_opened: now_unix_secs(),
         pinned: false,
     };
@@ -418,6 +529,72 @@ pub async fn create_project(
         "commands::project_cmd",
         &format!("Created project '{}' ({}) at {}", summary.name, summary.board, summary.path),
     );
+
+    if should_bg_sync_cpp {
+        let pio_bin = state.env_binary_path("pio");
+        let bg_dir = project_dir.clone();
+        let bg_board = request.board;
+        let bg_fw = request.framework;
+        let bg_app = app.clone();
+
+        tokio::spawn(async move {
+            if !pio_bin.exists() {
+                return;
+            }
+            let _ = bg_app.emit(
+                TOOLCHAIN_SYNC_EVENT,
+                ToolchainSyncEvent {
+                    status: "syncing".to_string(),
+                    message: "Syncing toolchain...".to_string(),
+                },
+            );
+
+            if bg_needs_pio_init {
+                let mut init_cmd = Command::new(&pio_bin);
+                init_cmd
+                    .current_dir(&bg_dir)
+                    .arg("project")
+                    .arg("init")
+                    .arg("--board")
+                    .arg(&bg_board);
+                if let Some(fw) = bg_fw.as_deref().filter(|f| !f.trim().is_empty()) {
+                    init_cmd
+                        .arg("--project-option")
+                        .arg(format!("framework={fw}"));
+                }
+                crate::os::apply_no_window_tokio(&mut init_cmd);
+                let _ = init_cmd.output().await;
+                cleanup_pio_boilerplate_readmes(&bg_dir);
+            }
+
+            let mut pkg_cmd = Command::new(&pio_bin);
+            pkg_cmd.current_dir(&bg_dir).args(["pkg", "install"]);
+            crate::os::apply_no_window_tokio(&mut pkg_cmd);
+            let pkg_ok = pkg_cmd
+                .output()
+                .await
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+
+            let mut db_cmd = Command::new(&pio_bin);
+            db_cmd.current_dir(&bg_dir).args(["run", "-t", "compiledb"]);
+            crate::os::apply_no_window_tokio(&mut db_cmd);
+            let _ = db_cmd.output().await;
+
+            let _ = bg_app.emit(
+                TOOLCHAIN_SYNC_EVENT,
+                ToolchainSyncEvent {
+                    status: if pkg_ok { "ready" } else { "error" }.to_string(),
+                    message: if pkg_ok {
+                        "Ready".to_string()
+                    } else {
+                        "Toolchain sync deferred".to_string()
+                    },
+                },
+            );
+        });
+    }
+
     Ok(summary)
 }
 
@@ -736,6 +913,59 @@ pub async fn rename_file(old_path: String, new_path: String) -> Result<(), Fluxo
             e,
         )
     })
+}
+
+#[tauri::command]
+pub async fn move_workspace_entry(
+    source_path: String,
+    target_dir: String,
+) -> Result<String, String> {
+    let src = PathBuf::from(&source_path);
+    let dst_dir = PathBuf::from(&target_dir);
+
+    if !src.exists() {
+        return Err(format!("Source path does not exist: {source_path}"));
+    }
+    if !dst_dir.is_dir() {
+        return Err(format!("Target directory does not exist: {target_dir}"));
+    }
+
+    let file_name = src
+        .file_name()
+        .ok_or_else(|| format!("Invalid source file name: {source_path}"))?;
+    let dst = dst_dir.join(file_name);
+
+    let canonical_src = std::fs::canonicalize(&src).unwrap_or_else(|_| src.clone());
+    let canonical_dst_dir = std::fs::canonicalize(&dst_dir).unwrap_or_else(|_| dst_dir.clone());
+
+    if src.is_dir() && canonical_dst_dir.starts_with(&canonical_src) {
+        return Err("Cannot move a folder into itself or its own subfolder.".to_string());
+    }
+
+    if canonical_src == canonical_dst_dir.join(file_name) {
+        let clean = canonical_src
+            .to_string_lossy()
+            .trim_start_matches("\\\\?\\")
+            .to_string();
+        return Ok(clean);
+    }
+
+    if dst.exists() {
+        return Err(format!(
+            "An entry named '{}' already exists in target folder.",
+            file_name.to_string_lossy()
+        ));
+    }
+
+    std::fs::rename(&src, &dst).map_err(|e| {
+        format!("Failed to move '{}' to '{}': {e}", source_path, target_dir)
+    })?;
+
+    let canonical_dst = std::fs::canonicalize(&dst).unwrap_or(dst);
+    Ok(canonical_dst
+        .to_string_lossy()
+        .trim_start_matches("\\\\?\\")
+        .to_string())
 }
 
 #[tauri::command]

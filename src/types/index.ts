@@ -73,6 +73,16 @@ export interface BuildOutputEvent {
   line: string;
 }
 
+export interface BuildOutputChunkEvent {
+  stream: "stdout" | "stderr" | "system";
+  chunk: string;
+}
+
+export interface ToolchainSyncEvent {
+  status: "syncing" | "ready" | "error";
+  message: string;
+}
+
 export interface BuildFinishedEvent {
   success: boolean;
   exitCode: number | null;

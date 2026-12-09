@@ -44,6 +44,10 @@ export function EngineStatusBar() {
   const [copiedWinget, setCopiedWinget] = useState(false);
   const [refreshingPorts, setRefreshingPorts] = useState(false);
   const [doctorOpen, setDoctorOpen] = useState(false);
+  const [toolchainSync, setToolchainSync] = useState<{
+    status: "syncing" | "ready" | "error";
+    message: string;
+  } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const refreshPorts = async () => {
@@ -93,9 +97,25 @@ export function EngineStatusBar() {
       void refreshPorts();
     }, 3500);
 
+    let unlistenSync: (() => void) | undefined;
+    let hideTimer: number | undefined;
+    void tauriApi.engine
+      .onToolchainSync((ev) => {
+        setToolchainSync(ev);
+        if (hideTimer) window.clearTimeout(hideTimer);
+        if (ev.status === "ready" || ev.status === "error") {
+          hideTimer = window.setTimeout(() => setToolchainSync(null), 4000);
+        }
+      })
+      .then((fn) => {
+        unlistenSync = fn;
+      });
+
     return () => {
       window.clearInterval(interval);
+      if (hideTimer) window.clearTimeout(hideTimer);
       if (unlisten) unlisten();
+      if (unlistenSync) unlistenSync();
     };
   }, []);
 
@@ -218,6 +238,24 @@ export function EngineStatusBar() {
 
       {/* Right: Context-aware status indicators & live COM ports */}
       <div className="relative flex items-center gap-1.5 shrink-0" ref={dropdownRef}>
+        {toolchainSync && (
+          <span
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono ${
+              toolchainSync.status === "syncing"
+                ? "bg-amber-500/15 text-amber-400"
+                : toolchainSync.status === "ready"
+                  ? "bg-fluxon-success/15 text-fluxon-success"
+                  : "bg-fluxon-elevated text-fluxon-muted"
+            }`}
+          >
+            {toolchainSync.status === "syncing" ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <Check className="w-3 h-3" />
+            )}
+            <span>{toolchainSync.message}</span>
+          </span>
+        )}
         {view === "workspace" && (
           <>
             <button
