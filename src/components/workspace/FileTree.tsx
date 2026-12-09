@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatTauriError, tauriApi } from "@/api/tauri";
+import { useAppStore } from "@/store/useAppStore";
 import { useProjectStore } from "@/store/useProjectStore";
 import type { FileNode, MpyFileEntry } from "@/types";
 
@@ -252,6 +253,7 @@ function TreeItem({
 }
 
 export function FileTree() {
+  const openWorkspaceTool = useAppStore((s) => s.openWorkspaceTool);
   const projectPath = useProjectStore((s) => s.projectPath);
   const projectMode = useProjectStore((s) => s.projectMode);
   const selectedPort = useProjectStore((s) => s.selectedPort);
@@ -600,7 +602,10 @@ export function FileTree() {
               onRenameChange={setRenameValue}
               onRenameSubmit={(n) => void handleRenameSubmit(n)}
               onRenameCancel={() => setRenamingPath(null)}
-              onSelectFile={(n) => void openFile(n.path, n.name)}
+              onSelectFile={(n) => {
+                void openFile(n.path, n.name);
+                openWorkspaceTool("code");
+              }}
               onSelectFolder={(n) => setSelectedFolderPath(n.path)}
               onDeleteNode={(n) => void handleDeleteNode(n)}
               gitStatusMap={gitStatusMap}

@@ -9,6 +9,7 @@ import "dockview/dist/styles/dockview.css";
 import { Maximize2, X } from "lucide-react";
 import { EngineStatusBar } from "@/components/common/EngineStatusBar";
 import { useAppStore, type WorkspaceToolId } from "@/store/useAppStore";
+import { useProjectStore } from "@/store/useProjectStore";
 import { CodeEditor } from "./CodeEditor";
 import { FileTree } from "./FileTree";
 import { SerialTerminal } from "./SerialTerminal";
@@ -244,6 +245,7 @@ export function WorkspaceShell() {
   const bottomPanelOpen = useAppStore((s) => s.bottomPanelOpen);
   const bottomPanelMinimized = useAppStore((s) => s.bottomPanelMinimized);
   const toggleBottomPanel = useAppStore((s) => s.toggleBottomPanel);
+  const activeTabPath = useProjectStore((s) => s.activeTabPath);
   const apiRef = useRef<DockviewApi | null>(null);
   const resizingRef = useRef(false);
   const [windowWidth, setWindowWidth] = useState(
@@ -266,6 +268,41 @@ export function WorkspaceShell() {
       group.locked = locked;
       group.header.hidden = locked && group.panels.length <= 1;
     }
+  };
+
+  const ensureCodeEditorPanel = (api: DockviewApi) => {
+    const existing = api.getPanel("code-editor");
+    if (existing) {
+      existing.api.setActive();
+      return existing;
+    }
+
+    const terminalPanel = api.getPanel("serial-terminal");
+    const treePanel = api.getPanel("file-tree");
+    const created = api.addPanel({
+      id: "code-editor",
+      component: "codeEditor",
+      title: "Editor",
+      position: terminalPanel
+        ? { referencePanel: terminalPanel, direction: "above" }
+        : treePanel
+        ? { referencePanel: treePanel, direction: "right" }
+        : undefined,
+    });
+
+    if (terminalPanel) {
+      terminalPanel.group.api.setSize({
+        height: bottomPanelMinimized ? 32 : 240,
+      });
+    }
+    if (treePanel) {
+      treePanel.group.api.setSize({
+        width: windowWidth < 1100 ? Math.min(240, maxSidebarWidth) : 240,
+      });
+    }
+    applyLockState(api, layoutMode);
+    created.api.setActive();
+    return created;
   };
 
   useEffect(() => {
@@ -403,11 +440,16 @@ export function WorkspaceShell() {
 
   useEffect(() => {
     const api = apiRef.current;
+    if (!api || !activeTabPath) return;
+    ensureCodeEditorPanel(api);
+  }, [activeTabPath]);
+
+  useEffect(() => {
+    const api = apiRef.current;
     if (!api || !panelRequest) return;
 
     if (panelRequest.tool === "code") {
-      const editor = api.getPanel("code-editor");
-      editor?.api.setActive();
+      ensureCodeEditorPanel(api);
       return;
     }
 
