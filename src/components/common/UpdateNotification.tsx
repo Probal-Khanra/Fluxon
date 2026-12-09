@@ -4,6 +4,37 @@ import { tauriApi } from "@/api/tauri";
 import { downloadAndInstallUpdate } from "@/services/updater";
 import { useAppStore } from "@/store/useAppStore";
 
+function formatUpdateSummary(rawNotes?: string): string {
+  if (!rawNotes) return "A new release of Fluxon is ready to install.";
+
+  const lines = rawNotes
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => {
+      if (!line) return false;
+      // Skip markdown tables and horizontal rules
+      if (line.startsWith("|") || /^[\s|:-]+$/.test(line)) return false;
+      // Skip "Quick Download" headings
+      if (/^#{1,6}\s*quick download/i.test(line)) return false;
+      return true;
+    })
+    .map((line) =>
+      line
+        .replace(/^#{1,6}\s+/, "")
+        .replace(/^[-*+]\s+/, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/[*_`~]/g, "")
+        .trim()
+    )
+    .filter((line) => line.length > 0 && !/^what'?s new/i.test(line));
+
+  if (lines.length === 0) {
+    return "A new release of Fluxon is ready to install.";
+  }
+
+  return lines.slice(0, 2).join(" · ");
+}
+
 export function UpdateNotification() {
   const availableUpdate = useAppStore((s) => s.availableUpdate);
   const visible = useAppStore((s) => s.updateToastVisible);
@@ -40,14 +71,14 @@ export function UpdateNotification() {
   return (
     <div className="fixed bottom-9 right-4 z-50 w-80 bg-fluxon-surface border border-fluxon-border rounded-md shadow-2xl p-3.5 space-y-2.5">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-fluxon-accent shrink-0" />
-          <div>
+        <div className="flex items-start gap-2 min-w-0 flex-1">
+          <Sparkles className="w-4 h-4 text-fluxon-accent shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-fluxon-text">
               Fluxon v{availableUpdate.version} Available
             </div>
-            <p className="text-[11px] text-fluxon-muted mt-0.5 line-clamp-2">
-              {availableUpdate.notes || "A new release of Fluxon is ready."}
+            <p className="text-[11px] text-fluxon-muted mt-0.5 line-clamp-2 break-words">
+              {formatUpdateSummary(availableUpdate.notes)}
             </p>
           </div>
         </div>
@@ -55,7 +86,7 @@ export function UpdateNotification() {
           type="button"
           onClick={() => setVisible(false)}
           disabled={installing}
-          className="p-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
+          className="p-0.5 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text shrink-0"
         >
           <X className="w-3.5 h-3.5" />
         </button>
