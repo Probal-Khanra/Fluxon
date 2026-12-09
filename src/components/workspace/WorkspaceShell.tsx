@@ -6,7 +6,7 @@ import {
   type IDockviewPanelProps,
 } from "dockview";
 import "dockview/dist/styles/dockview.css";
-import { Maximize2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { EngineStatusBar } from "@/components/common/EngineStatusBar";
 import { useAppStore, type WorkspaceToolId } from "@/store/useAppStore";
 import { useProjectStore } from "@/store/useProjectStore";
@@ -230,7 +230,6 @@ function renderRightDockTool(tool: Exclude<WorkspaceToolId, "code">) {
 export function WorkspaceShell() {
   const layoutMode = useAppStore((s) => s.layoutMode);
   const panelRequest = useAppStore((s) => s.panelRequest);
-  const popOutRequest = useAppStore((s) => s.popOutRequest);
   const explorerOpen = useAppStore((s) => s.explorerOpen);
   const toggleExplorer = useAppStore((s) => s.toggleExplorer);
   const rightDockOpen = useAppStore((s) => s.rightDockOpen);
@@ -241,7 +240,6 @@ export function WorkspaceShell() {
   const setRightDockWidth = useAppStore((s) => s.setRightDockWidth);
   const setRightDockActiveTool = useAppStore((s) => s.setRightDockActiveTool);
   const closeRightDockTool = useAppStore((s) => s.closeRightDockTool);
-  const popOutRightDockTool = useAppStore((s) => s.popOutRightDockTool);
   const bottomPanelOpen = useAppStore((s) => s.bottomPanelOpen);
   const bottomPanelMinimized = useAppStore((s) => s.bottomPanelMinimized);
   const toggleBottomPanel = useAppStore((s) => s.toggleBottomPanel);
@@ -358,30 +356,6 @@ export function WorkspaceShell() {
       existing.group.api.setSize({ width: Math.min(240, maxSidebarWidth) });
     }
   }, [explorerOpen, layoutMode, windowWidth, maxSidebarWidth]);
-
-  useEffect(() => {
-    const api = apiRef.current;
-    if (!api || !popOutRequest) return;
-
-    const meta = TOOL_PANEL_META[popOutRequest.tool];
-    const existing = api.getPanel(meta.id);
-    if (existing) {
-      existing.api.setActive();
-      return;
-    }
-
-    const editorPanel = api.getPanel("code-editor");
-    const created = api.addPanel({
-      id: meta.id,
-      component: meta.component,
-      title: meta.title,
-      position: editorPanel
-        ? { referencePanel: editorPanel, direction: "within" }
-        : undefined,
-    });
-    created.group.header.hidden = false;
-    created.api.setActive();
-  }, [popOutRequest]);
 
   const handleStartResize = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -583,14 +557,6 @@ export function WorkspaceShell() {
               </div>
 
               <div className="flex items-center gap-0.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => popOutRightDockTool(rightDockActiveTool)}
-                  title="Pop-out to Editor Tab"
-                  className="p-1 rounded hover:bg-fluxon-elevated text-fluxon-muted hover:text-fluxon-text"
-                >
-                  <Maximize2 className="w-3 h-3" />
-                </button>
                 <button
                   type="button"
                   onClick={() => setRightDockOpen(false)}

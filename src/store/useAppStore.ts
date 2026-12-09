@@ -97,13 +97,11 @@ interface AppState {
   rightDockWidth: number;
   rightDockTools: Exclude<WorkspaceToolId, "code">[];
   rightDockActiveTool: Exclude<WorkspaceToolId, "code"> | null;
-  popOutRequest: { tool: Exclude<WorkspaceToolId, "code">; nonce: number } | null;
   setRightDockOpen: (open: boolean) => void;
   toggleRightDock: () => void;
   setRightDockWidth: (width: number) => void;
   setRightDockActiveTool: (tool: Exclude<WorkspaceToolId, "code">) => void;
   closeRightDockTool: (tool: Exclude<WorkspaceToolId, "code">) => void;
-  popOutRightDockTool: (tool: Exclude<WorkspaceToolId, "code">) => void;
   bottomPanelOpen: boolean;
   bottomPanelMinimized: boolean;
   setBottomPanelOpen: (open: boolean) => void;
@@ -289,7 +287,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   rightDockWidth: 340,
   rightDockTools: ["pinouts", "libraries"],
   rightDockActiveTool: "pinouts",
-  popOutRequest: null,
   setRightDockOpen: (rightDockOpen) => set({ rightDockOpen }),
   toggleRightDock: () =>
     set((state) => ({ rightDockOpen: !state.rightDockOpen })),
@@ -308,20 +305,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         rightDockTools: nextTools,
         rightDockActiveTool: nextActive,
         rightDockOpen: nextTools.length > 0 ? state.rightDockOpen : false,
-      };
-    }),
-  popOutRightDockTool: (tool) =>
-    set((state) => {
-      const nextTools = state.rightDockTools.filter((t) => t !== tool);
-      const nextActive =
-        state.rightDockActiveTool === tool
-          ? nextTools[nextTools.length - 1] ?? null
-          : state.rightDockActiveTool;
-      return {
-        rightDockTools: nextTools,
-        rightDockActiveTool: nextActive,
-        rightDockOpen: nextTools.length > 0 ? state.rightDockOpen : false,
-        popOutRequest: { tool, nonce: Date.now() },
       };
     }),
   bottomPanelOpen: true,

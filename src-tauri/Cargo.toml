@@ -1,6 +1,6 @@
 [package]
 name = "fluxon"
-version = "1.6.0"
+version = "1.6.1"
 description = "Zero-bloat hardware-first desktop IDE for embedded systems (C++ and MicroPython)"
 authors = ["Fluxon"]
 edition = "2021"
