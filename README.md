@@ -15,7 +15,7 @@
 
 <br />
 
-<img src="./docs/screenshots/workspace.jpg" alt="Fluxon IDE Workspace — Monaco Editor, Build Output, and Interactive ESP32 Pinout Viewer" width="100%" />
+<img src="./docs/screenshots/workspace.png" alt="Fluxon IDE Workspace — Monaco Editor, Build Output, and Interactive ESP32 Pinout Viewer" width="100%" />
 
 </div>
 
@@ -90,7 +90,7 @@ Embedded developers shouldn't have to choose between gigabyte-heavy Electron edi
       <sub><em>Distraction-free Start Screen with pinned recent projects, compact paths, and one-click project scaffolding.</em></sub>
     </td>
     <td width="50%" align="center">
-      <img src="./docs/screenshots/workspace.jpg" alt="Fluxon Active Workspace" width="100%" /><br />
+      <img src="./docs/screenshots/workspace.png" alt="Fluxon Active Workspace" width="100%" /><br />
       <sub><em>Unified Workspace: Monaco Editor, clickable Build Output with RAM/Flash pills, and zoomable ESP32 Pinout Viewer.</em></sub>
     </td>
   </tr>
