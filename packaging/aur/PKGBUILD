@@ -1,6 +1,6 @@
 # Maintainer: Probal Khanra <https://github.com/Probal-Khanra>
 pkgname=fluxon-bin
-pkgver=1.6.1
+pkgver=1.6.2
 pkgrel=1
 pkgdesc="Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython"
 arch=('x86_64')
