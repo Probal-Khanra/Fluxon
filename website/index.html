@@ -621,7 +621,11 @@
 
       <div class="preview-bar">
         <div class="preview-tabs" role="tablist" aria-label="IDE Screenshots">
-          <button type="button" class="preview-tab active" data-shot="assets/workspace.jpg" aria-selected="true">Workspace &amp; Pinouts</button>
+          <button type="button" class="preview-tab active" data-shot="assets/workspace.jpg" aria-selected="true">Workspace</button>
+          <button type="button" class="preview-tab" data-shot="assets/dual-serial.jpg" aria-selected="false">Dual Serial</button>
+          <button type="button" class="preview-tab" data-shot="assets/dual-plotter.png" aria-selected="false">Dual Plotter</button>
+          <button type="button" class="preview-tab" data-shot="assets/pinouts.png" aria-selected="false">Pinouts</button>
+          <button type="button" class="preview-tab" data-shot="assets/build-flash.jpg" aria-selected="false">Flash Output</button>
           <button type="button" class="preview-tab" data-shot="assets/start-screen.png" aria-selected="false">Start Screen</button>
         </div>
       </div>
@@ -639,7 +643,7 @@
       <div class="portions-grid">
         <article class="portion-card">
           <div class="portion-thumb">
-            <img src="assets/workspace.jpg" alt="Fluxon CAD-style top ribbon with board, COM port, compile, and flash controls" loading="lazy" />
+            <img src="assets/ribbon.png" style="object-position: center center;" alt="Fluxon CAD-style top ribbon with board, COM port, compile, and flash controls" loading="lazy" />
           </div>
           <div class="portion-body">
             <div class="portion-tag">01 / TOP RIBBON</div>
@@ -650,34 +654,78 @@
 
         <article class="portion-card">
           <div class="portion-thumb">
-            <img src="assets/workspace.jpg" style="object-position: left center;" alt="Fluxon Explorer file tree with drag-and-drop and Monaco Editor" loading="lazy" />
+            <img src="assets/editor.jpg" style="object-position: top left;" alt="Fluxon Monaco Editor with C++ syntax highlighting" loading="lazy" />
           </div>
           <div class="portion-body">
-            <div class="portion-tag">02 / EXPLORER &amp; EDITOR</div>
-            <h3>Clean Explorer &amp; Monaco</h3>
-            <p>Drag-and-drop file/folder moving, hidden PlatformIO folder toggle, and <code>clangd</code> C/C++ IntelliSense + MicroPython stubs.</p>
+            <div class="portion-tag">02 / MONACO EDITOR</div>
+            <h3>Syntax &amp; clangd IntelliSense</h3>
+            <p>Full C/C++ syntax highlighting powered by LLVM <code>clangd</code> plus offline MicroPython stubs and multi-tab editing.</p>
           </div>
         </article>
 
         <article class="portion-card">
           <div class="portion-thumb">
-            <img src="assets/workspace.jpg" style="object-position: right center;" alt="Fluxon Right Tool Dock with Pinout Viewer and Library Manager" loading="lazy" />
+            <img src="assets/dual-serial.jpg" style="object-position: center top;" alt="Fluxon Dual Serial Monitor showing COM8 and COM7 side-by-side" loading="lazy" />
           </div>
           <div class="portion-body">
-            <div class="portion-tag">03 / RIGHT TOOL DOCK</div>
-            <h3>Hardware Tools Dock</h3>
-            <p>Dedicated dock for interactive Pinout Viewer, PlatformIO Config, Libraries, LittleFS, Size Diff, Crash Decoder, and Git Diff.</p>
+            <div class="portion-tag">03 / DUAL SERIAL MONITOR</div>
+            <h3>60 FPS Dual Serial</h3>
+            <p>Symmetrical side-by-side panes (<code>COM8</code> &amp; <code>COM7</code>) with <code>Send to:</code> selector, <code>Ctrl+C</code> copy, ASCII/HEX, and <code>.log</code> capture.</p>
           </div>
         </article>
 
         <article class="portion-card">
           <div class="portion-thumb">
-            <img src="assets/workspace.jpg" style="object-position: center bottom;" alt="Fluxon Bottom Drawer with Build Output, Dual Serial Monitor, and Split Dual Plotter" loading="lazy" />
+            <img src="assets/dual-plotter.png" style="object-position: center center;" alt="Fluxon Split Dual Telemetry Plotter graphing live waveforms on two COM ports" loading="lazy" />
           </div>
           <div class="portion-body">
-            <div class="portion-tag">04 / BOTTOM DRAWER</div>
-            <h3>Dual Serial, Plotter &amp; Flash</h3>
-            <p>60 FPS Dual Serial Monitor with <code>Ctrl+C</code> copy, side-by-side Dual Telemetry Plotter, and unbuffered <code>esptool</code> output with <code>BOOT</code> prompt.</p>
+            <div class="portion-tag">04 / SPLIT DUAL PLOTTER</div>
+            <h3>60 FPS Live Telemetry Plotter</h3>
+            <p>Two independent <code>requestAnimationFrame</code> canvases graphing CSV, key-value, or JSON streams side-by-side in real time.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/pinouts.png" style="object-position: center center;" alt="Fluxon Interactive ESP32 Pinout Viewer" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">05 / RIGHT TOOL DOCK</div>
+            <h3>Pinouts &amp; Library Manager</h3>
+            <p>Filterable I2C/SPI/UART/ADC/PWM pinout diagrams, 1-click PlatformIO Library Manager, Config, LittleFS, Size Diff, and Git Diff.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/build-flash.jpg" style="object-position: left top;" alt="Fluxon Build Output showing real-time unbuffered esptool flash progress" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">06 / BUILD &amp; FLASH</div>
+            <h3>Unbuffered esptool &amp; BOOT Guard</h3>
+            <p>Auto-releases held COM ports before flashing, streams live progress bars, and shows a <code>BOOT</code> button prompt if connection stalls.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/libraries.jpg" style="object-position: top center;" alt="Fluxon PlatformIO Library Manager" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">07 / LIBRARY MANAGER</div>
+            <h3>PlatformIO Registry Search</h3>
+            <p>Search and install libraries directly into <code>platformio.ini</code> (<code>lib_deps</code>) or add custom GitHub repository URLs in one click.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/explorer.png" style="object-position: top left;" alt="Fluxon Explorer sidebar with drag-and-drop and hidden folder toggle" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">08 / EXPLORER</div>
+            <h3>Drag-and-Drop File Tree</h3>
+            <p>Move files or folders with automatic open-tab updates, toggle hidden PlatformIO folders, and track Git <code>M</code>/<code>U</code>/<code>A</code> status.</p>
           </div>
         </article>
 
@@ -686,7 +734,7 @@
             <img src="assets/start-screen.png" alt="Fluxon Start Screen and instant project creation wizard" loading="lazy" />
           </div>
           <div class="portion-body">
-            <div class="portion-tag">05 / START SCREEN</div>
+            <div class="portion-tag">09 / START SCREEN</div>
             <h3>Instant Project Wizard</h3>
             <p>Native Rust project scaffolding in under 20ms across 22 boards with background <code>uv</code> + PlatformIO toolchain sync.</p>
           </div>
