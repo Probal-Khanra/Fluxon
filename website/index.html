@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fluxon — Native Embedded Systems IDE</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Fluxon v1.6.1 — Native Embedded Systems IDE</title>
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <meta name="description" content="Fast, native Rust + Tauri v2 embedded IDE for ESP32, STM32, Arduino, RP2040, and MicroPython." />
@@ -22,7 +22,12 @@
       --radius-md: 10px;
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: "JetBrains Mono", Consolas, monospace;
+      --target-size: 24px;
       color-scheme: light;
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,8 +38,14 @@
       font-family: var(--font-sans);
       font-size: 16px;
       line-height: 1.6;
+      overflow-wrap: break-word;
     }
     a { color: inherit; text-decoration: none; }
+    :where(a, code) { overflow-wrap: anywhere; }
+    img, video { max-inline-size: 100%; block-size: auto; }
+    h1, h2, h3 { text-wrap: balance; }
+    p, li { text-wrap: pretty; }
+
     code {
       font-family: var(--font-mono);
       font-size: 0.85em;
@@ -49,18 +60,23 @@
       outline-offset: 2px;
     }
 
+    :where(button, [role="button"], nav a) {
+      min-block-size: var(--target-size);
+      min-inline-size: var(--target-size);
+    }
+
     .wrap {
       max-inline-size: 1040px;
       margin-inline: auto;
-      padding-inline: 24px;
+      padding-inline: clamp(16px, 4vw, 24px);
     }
 
-    /* Sticky Header */
+    /* Sticky Header & Responsive Popover Nav */
     .site-header {
       position: sticky;
       inset-block-start: 0;
       z-index: 30;
-      background: rgba(250, 249, 246, 0.92);
+      background: rgba(250, 249, 246, 0.94);
       backdrop-filter: blur(10px);
       border-block-end: 1px solid var(--border);
     }
@@ -69,7 +85,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
     }
     .brand {
       display: inline-flex;
@@ -78,18 +94,86 @@
       font-weight: 700;
       font-size: 16px;
       letter-spacing: -0.02em;
+      flex-shrink: 0;
     }
-    .nav-links {
+    .site-nav {
       display: flex;
       align-items: center;
-      gap: 24px;
+    }
+    .menu-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      anchor-name: --menu-button;
+    }
+    .site-menu {
+      list-style: none;
+      position: fixed;
+      inset: auto;
+      inset-block-start: 4.5rem;
+      inset-block-start: anchor(--menu-button bottom);
+      inset-inline-end: 1rem;
+      inline-size: min(82dvw, 20rem);
+      max-inline-size: calc(100dvw - 2rem);
+      max-block-size: calc(100dvh - 6rem);
+      margin-block-start: 0.5rem;
+      padding: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: 0 18px 40px rgba(20, 22, 26, 0.14);
+      overflow: auto;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .site-menu:is(:popover-open, .\:popover-open) {
+      display: flex;
+    }
+    .site-menu a {
+      display: flex;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
       font-size: 14px;
       color: var(--muted);
     }
-    .nav-links a { transition: color 0.15s ease; }
-    .nav-links a:hover { color: var(--text); }
-    @media (max-width: 640px) {
-      .nav-links .hide-sm { display: none; }
+    .site-menu a:hover {
+      background: var(--bg-surface);
+      color: var(--text);
+    }
+    @media (min-width: 720px) {
+      .menu-button { display: none; }
+      .site-menu {
+        position: static;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 20px;
+        inline-size: auto;
+        max-inline-size: none;
+        max-block-size: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        overflow: visible;
+      }
+      .site-menu a {
+        padding: 4px 2px;
+      }
+      .site-menu a:hover {
+        background: transparent;
+      }
     }
 
     /* Buttons */
@@ -106,15 +190,15 @@
       cursor: pointer;
       border: 1px solid transparent;
     }
-    .btn-primary { background: var(--accent); color: #ffffff; }
-    .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: #ffffff !important; }
+    .btn-primary:hover { background: var(--accent-hover) !important; transform: translateY(-1px); }
     .btn-secondary { background: var(--bg-card); border-color: var(--border-strong); color: var(--text); }
     .btn-secondary:hover { background: var(--bg-surface); }
     .btn-sm { padding: 8px 14px; font-size: 13px; }
 
     /* Hero */
     .hero {
-      padding-block: 64px 48px;
+      padding-block: clamp(36px, 6vw, 64px) 48px;
       border-block-end: 1px solid var(--border);
     }
     .eyebrow {
@@ -126,10 +210,10 @@
       border: 1px solid var(--border);
       padding: 4px 10px;
       border-radius: 4px;
-      margin-block-end: 20px;
+      margin-block-end: 18px;
     }
     .hero h1 {
-      font-size: clamp(34px, 5vw, 56px);
+      font-size: clamp(30px, 5vw, 56px);
       font-weight: 800;
       letter-spacing: -0.03em;
       line-height: 1.08;
@@ -137,7 +221,7 @@
       margin-block-end: 16px;
     }
     .hero-sub {
-      font-size: 18px;
+      font-size: clamp(16px, 2vw, 18px);
       color: var(--muted);
       max-inline-size: 56ch;
       margin-block-end: 28px;
@@ -146,8 +230,8 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 16px;
-      margin-block-end: 40px;
+      gap: 14px;
+      margin-block-end: 36px;
     }
     .text-link {
       font-size: 14px;
@@ -168,7 +252,9 @@
       margin-block-end: 12px;
     }
     .preview-tabs {
-      display: inline-flex;
+      display: flex;
+      flex-wrap: wrap;
+      max-inline-size: 100%;
       background: var(--bg-surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
@@ -198,11 +284,62 @@
       background: #111318;
       box-shadow: 0 18px 48px rgba(20, 22, 26, 0.12);
     }
-    .shot img { width: 100%; display: block; }
+    .shot img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* IDE Portions Grid */
+    .portions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      gap: 16px;
+      margin-block-start: 24px;
+    }
+    .portion-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .portion-thumb {
+      aspect-ratio: 16 / 9;
+      background: #0c0d10;
+      border-block-end: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .portion-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top left;
+      display: block;
+    }
+    .portion-body {
+      padding: 16px;
+    }
+    .portion-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      margin-block-end: 4px;
+    }
+    .portion-body h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-block-end: 6px;
+    }
+    .portion-body p {
+      font-size: 13px;
+      color: var(--muted);
+    }
 
     /* Asymmetric Editorial Capabilities */
     .section {
-      padding-block: 56px;
+      padding-block: clamp(40px, 6vw, 56px);
       border-block-end: 1px solid var(--border);
     }
     .editorial-grid {
@@ -215,7 +352,7 @@
       .editorial-grid { grid-template-columns: 1fr; gap: 32px; }
     }
     .section-title {
-      font-size: 28px;
+      font-size: clamp(22px, 3vw, 28px);
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.2;
@@ -356,7 +493,21 @@
       justify-content: space-between;
       gap: 16px;
     }
-    .dl-card h3 { font-size: 16px; font-weight: 700; margin-block-end: 4px; }
+    .dl-card h3 { font-size: 16px; font-weight: 700; margin-block-end: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .dl-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--muted);
+    }
+    .dl-badge-ok {
+      border-color: rgba(22, 163, 74, 0.35);
+      background: rgba(22, 163, 74, 0.08);
+      color: #15803d;
+    }
     .dl-card p { font-size: 13px; color: var(--muted); }
     .dl-note {
       font-family: var(--font-mono);
@@ -392,26 +543,40 @@
         </svg>
         <span>Fluxon</span>
       </a>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#capabilities" class="hide-sm">Capabilities</a>
-        <a href="guide.html">Visual Guide</a>
-        <a href="community.html">Community</a>
-        <a href="https://github.com/Probal-Khanra/Fluxon" target="_blank" rel="noreferrer" class="hide-sm">GitHub</a>
-        <a href="#download" class="btn btn-primary btn-sm">Download</a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <button
+          class="menu-button"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <span>Menu</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#ide-tour">IDE Tour</a></li>
+          <li><a href="#capabilities">Capabilities</a></li>
+          <li><a href="guide.html">Visual Guide</a></li>
+          <li><a href="community.html">Community</a></li>
+          <li><a href="https://github.com/Probal-Khanra/Fluxon" target="_blank" rel="noreferrer">GitHub</a></li>
+          <li><a href="#download" class="btn btn-primary btn-sm">Download</a></li>
+        </ul>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
     <section class="hero">
-      <span class="eyebrow">v1.5.2 · Windows · macOS Universal · Linux</span>
+      <span class="eyebrow">v1.6.1 · Windows (Tested) · macOS &amp; Linux (Beta)</span>
       <h1>Fast, native embedded IDE without Electron bloat.</h1>
       <p class="hero-sub">
         Built with Rust and Tauri v2 for ESP32, STM32, Arduino, RP2040, and MicroPython.
-        Zero-config isolated Python &amp; PlatformIO via <code>uv</code>, interactive pinouts, Dual Serial Monitor, and wireless OTA.
+        Features a Fusion-inspired CAD ribbon, instant project scaffolding, per-tab COM port memory, 60 FPS Dual Serial &amp; Plotter, and live unbuffered <code>esptool</code> flashing.
       </p>
       <div class="hero-actions">
-        <a href="#download" class="btn btn-primary">Download v1.5.2</a>
+        <a href="#download" class="btn btn-primary">Download v1.6.1</a>
         <a href="guide.html" class="text-link">Explore Visual Guide &rarr;</a>
         <a href="https://github.com/Probal-Khanra/Fluxon" target="_blank" rel="noreferrer" class="text-link">View Source on GitHub</a>
       </div>
@@ -423,7 +588,71 @@
         </div>
       </div>
       <div class="shot">
-        <img id="heroShot" src="assets/workspace.jpg" alt="Fluxon IDE workspace showing Monaco editor, build output, and ESP32 pinout viewer" />
+        <img id="heroShot" src="assets/workspace.jpg" alt="Fluxon IDE workspace showing CAD top ribbon, Explorer, Monaco editor, Dual Serial Monitor, and ESP32 pinout viewer" />
+      </div>
+    </section>
+
+    <section class="section" id="ide-tour">
+      <h2 class="section-title">Inside Fluxon — Every Portion of the IDE</h2>
+      <p class="section-lead">
+        Each area of the workspace is purpose-built for embedded hardware without hiding features behind nested menus.
+      </p>
+
+      <div class="portions-grid">
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/workspace.jpg" alt="Fluxon CAD-style top ribbon with board, COM port, compile, and flash controls" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">01 / TOP RIBBON</div>
+            <h3>CAD-Style Top Ribbon</h3>
+            <p>Workbench and Debug &amp; Release tabs with shortcut tooltips (<code>Ctrl+B</code>, <code>Ctrl+U</code>, <code>Ctrl+K</code>) and per-tab COM port memory.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/workspace.jpg" style="object-position: left center;" alt="Fluxon Explorer file tree with drag-and-drop and Monaco Editor" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">02 / EXPLORER &amp; EDITOR</div>
+            <h3>Clean Explorer &amp; Monaco</h3>
+            <p>Drag-and-drop file/folder moving, hidden PlatformIO folder toggle, and <code>clangd</code> C/C++ IntelliSense + MicroPython stubs.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/workspace.jpg" style="object-position: right center;" alt="Fluxon Right Tool Dock with Pinout Viewer and Library Manager" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">03 / RIGHT TOOL DOCK</div>
+            <h3>Hardware Tools Dock</h3>
+            <p>Dedicated dock for interactive Pinout Viewer, PlatformIO Config, Libraries, LittleFS, Size Diff, Crash Decoder, and Git Diff.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/workspace.jpg" style="object-position: center bottom;" alt="Fluxon Bottom Drawer with Build Output, Dual Serial Monitor, and Split Dual Plotter" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">04 / BOTTOM DRAWER</div>
+            <h3>Dual Serial, Plotter &amp; Flash</h3>
+            <p>60 FPS Dual Serial Monitor with <code>Ctrl+C</code> copy, side-by-side Dual Telemetry Plotter, and unbuffered <code>esptool</code> output with <code>BOOT</code> prompt.</p>
+          </div>
+        </article>
+
+        <article class="portion-card">
+          <div class="portion-thumb">
+            <img src="assets/start-screen.png" alt="Fluxon Start Screen and instant project creation wizard" loading="lazy" />
+          </div>
+          <div class="portion-body">
+            <div class="portion-tag">05 / START SCREEN</div>
+            <h3>Instant Project Wizard</h3>
+            <p>Native Rust project scaffolding in under 20ms across 22 boards with background <code>uv</code> + PlatformIO toolchain sync.</p>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -436,8 +665,8 @@
           </p>
           <ol class="workflow-list">
             <li>
-              <strong>01 / Scaffold or Import</strong>
-              Pick from 22 boards, 10 built-in Examples, or import an existing <code>.ino</code> sketch.
+              <strong>01 / Instant Scaffold or Import</strong>
+              Create a project in &lt;20ms from 22 boards, 10 built-in Examples, or import an existing <code>.ino</code> sketch.
             </li>
             <li>
               <strong>02 / Wire &amp; Verify</strong>
@@ -445,35 +674,35 @@
             </li>
             <li>
               <strong>03 / Flash &amp; Inspect</strong>
-              Flash over USB, mDNS OTA, or Multi-Board Sync; inspect Dual Serial, Plotter, and Size Diff.
+              Auto-releases held COM ports, streams unbuffered <code>esptool</code> progress with <code>BOOT</code> prompts, and graphs Dual Serial live.
             </li>
           </ol>
         </div>
 
         <div class="cap-list">
           <div class="cap-item">
+            <div class="cap-name">CAD Top Ribbon</div>
+            <div class="cap-desc">Spacious Workbench &amp; Debug/Release action groups with keyboard shortcut tooltips and per-tab COM port &amp; environment binding.</div>
+          </div>
+          <div class="cap-item">
             <div class="cap-name">22 Boards &amp; 18 Pinouts</div>
-            <div class="cap-desc">ESP32/S3/C3/C6, XIAO, Pico/W/2W, Uno R3/R4 WiFi, Mega, Giga R1, STM32 Blue/Black Pill, Teensy 4.1, Feather M4, micro:bit V2, plus a Visual Custom Board Builder.</div>
+            <div class="cap-desc">ESP32/S3/C3/C6, XIAO, Pico/W/2W, Uno R3/R4 WiFi, Mega, Giga R1, STM32 Blue/Black Pill, Teensy 4.1, Feather M4, micro:bit V2, plus Custom Board Builder.</div>
           </div>
           <div class="cap-item">
-            <div class="cap-name">Sensor Driver Wizard</div>
-            <div class="cap-desc">12 built-in modules (BME280, SSD1306, MPU6050, DHT22, HC-SR04, NeoPixel, Servo, etc.) that auto-fill default I2C, GPIO, and PWM pins.</div>
+            <div class="cap-name">60 FPS Dual Serial &amp; Plotter</div>
+            <div class="cap-desc">Symmetrical dual serial panes with <code>Send to:</code> selector, <code>Ctrl+C</code> copy, ASCII/HEX, <code>.log</code> capture, and side-by-side Dual Plotter.</div>
           </div>
           <div class="cap-item">
-            <div class="cap-name">Pin Conflict Checker</div>
-            <div class="cap-desc">Scans C++ and MicroPython sources against your board pinout to flag duplicate pins, strapping hazards, and input-only errors.</div>
+            <div class="cap-name">Unbuffered Flash &amp; Guard</div>
+            <div class="cap-desc">Auto-closes primary/secondary serial handles before flashing, streams live <code>Connecting...</code> dots, and shows a <code>BOOT</code> button prompt.</div>
           </div>
           <div class="cap-item">
-            <div class="cap-name">Dual Serial &amp; Plotter</div>
-            <div class="cap-desc">Watch two COM ports side-by-side with timestamps, ASCII/HEX, live <code>.log</code> capture, Quick-Send Macros, and multi-channel graphing.</div>
+            <div class="cap-name">Sensor &amp; Pin Checker</div>
+            <div class="cap-desc">12 built-in sensor drivers (BME280, SSD1306, MPU6050, etc.) plus static pin-conflict &amp; strapping-pin hazard detection.</div>
           </div>
           <div class="cap-item">
-            <div class="cap-name">OTA &amp; Multi-Board Flash</div>
-            <div class="cap-desc">Automatic mDNS <code>_arduino._tcp.local</code> OTA discovery, 1-click LittleFS <code>data/</code> uploader, and concurrent Multi-Board Synced Flashing.</div>
-          </div>
-          <div class="cap-item">
-            <div class="cap-name">Size Diff, Crash &amp; Git</div>
-            <div class="cap-desc">ELF Flash/RAM symbol deltas, ESP32 Crash Backtrace Decoder, Platform/Library Managers, and built-in Git with side-by-side Monaco Diff.</div>
+            <div class="cap-name">OTA, Size Diff &amp; Git</div>
+            <div class="cap-desc">mDNS Wi-Fi OTA discovery, LittleFS uploader, Multi-Board Synced Flashing, ELF Size Diff, Crash Decoder, and Git Diff.</div>
           </div>
           <div class="cap-item">
             <div class="cap-name">Themes &amp; JSON Packs</div>
@@ -507,7 +736,7 @@
             </tr>
             <tr>
               <th>Toolchain Setup</th>
-              <td>Zero-config isolated Python 3.12 via <code>uv</code></td>
+              <td>Instant scaffold + isolated Python 3.12 via <code>uv</code></td>
               <td>Manual Python / PATH setup</td>
               <td>Board Manager only</td>
             </tr>
@@ -519,7 +748,7 @@
             </tr>
             <tr>
               <th>Serial &amp; Telemetry</th>
-              <td>Dual Serial Monitor, Macros, HEX, <code>.log</code> &amp; Live Plotter</td>
+              <td>60 FPS Dual Serial, Split Dual Plotter, <code>BOOT</code> prompt &amp; <code>Ctrl+C</code> copy</td>
               <td>Separate terminal tabs</td>
               <td>Single Monitor + basic plotter</td>
             </tr>
@@ -529,14 +758,14 @@
     </section>
 
     <section class="section" id="download" style="border-block-end:none;">
-      <h2 class="section-title">Download Fluxon v1.5.2</h2>
+      <h2 class="section-title">Download Fluxon v1.6.1</h2>
       <p class="section-lead">Free, open-source (MIT License). Checksums included on every GitHub Release.</p>
 
       <div class="dl-grid">
         <div class="dl-card">
           <div>
-            <h3>Windows (x64)</h3>
-            <p>Standalone <code>.exe</code> and <code>.msi</code> installers for Windows 10 / 11.</p>
+            <h3>Windows (x64) <span class="dl-badge dl-badge-ok">Tested</span></h3>
+            <p>Standalone <code>.exe</code> and <code>.msi</code> installers for Windows 10 / 11. Tested and verified on physical hardware.</p>
             <div class="dl-note">SmartScreen: More info &rarr; Run anyway</div>
           </div>
           <a id="dlWin" href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Download .exe</a>
@@ -544,8 +773,8 @@
 
         <div class="dl-card">
           <div>
-            <h3>macOS (Universal)</h3>
-            <p>Universal <code>.dmg</code> for Apple Silicon (M1–M4) and Intel Macs.</p>
+            <h3>macOS (Universal) <span class="dl-badge">Beta</span></h3>
+            <p>Universal <code>.dmg</code> for Apple Silicon and Intel Macs. Built via CI; not yet hand-tested on physical hardware.</p>
             <div class="dl-note">First launch: xattr -cr /Applications/Fluxon.app</div>
           </div>
           <a id="dlMac" href="https://github.com/Probal-Khanra/Fluxon/releases/latest" target="_blank" rel="noreferrer" class="btn btn-primary">Download .dmg</a>
@@ -553,8 +782,8 @@
 
         <div class="dl-card">
           <div>
-            <h3>Linux (x64)</h3>
-            <p>Packages for Ubuntu, Debian, Mint, Fedora, and Arch / Artix.</p>
+            <h3>Linux (x64) <span class="dl-badge">Beta</span></h3>
+            <p>One-line installs for Ubuntu, Debian, Mint, Fedora, and Arch / Artix. Built via CI; feedback welcome.</p>
             <div class="dl-note">Serial group: usermod -aG dialout/uucp $USER</div>
           </div>
           <div class="dl-row">
@@ -567,9 +796,10 @@
     </section>
 
     <footer>
-      <span>Fluxon IDE v1.5.2 · MIT License · Built by Probal Khanra</span>
+      <span>Fluxon IDE v1.6.1 · MIT License · Built by Probal Khanra</span>
       <span>
         <a href="guide.html">Visual Guide</a> ·
+        <a href="community.html">Community</a> ·
         <a href="https://github.com/Probal-Khanra/Fluxon/releases" target="_blank" rel="noreferrer">All Releases</a> ·
         <a href="https://probal.dpdns.org" target="_blank" rel="noreferrer">Portfolio</a>
       </span>
@@ -577,6 +807,10 @@
   </main>
 
   <script>
+    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+      import("https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js").catch(() => {});
+    }
+
     const heroShot = document.getElementById("heroShot");
     document.querySelectorAll(".preview-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
