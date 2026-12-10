@@ -92,3 +92,14 @@ html[data-lite="true"] * {
   -webkit-backdrop-filter: none !important;
   transition-duration: 0ms !important;
 }
+
+.fluxon-selectable-log,
+.fluxon-selectable-log * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  cursor: text;
+}
+
+.fluxon-selectable-log button {
+  cursor: pointer;
+}

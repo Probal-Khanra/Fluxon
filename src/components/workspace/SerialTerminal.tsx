@@ -316,6 +316,15 @@ export function SerialTerminal() {
   const buildPinnedRef = useRef(true);
   const serial1PinnedRef = useRef(true);
   const serial2PinnedRef = useRef(true);
+  const isSelectingRef = useRef(false);
+
+  useEffect(() => {
+    const onMouseUp = () => {
+      isSelectingRef.current = false;
+    };
+    window.addEventListener("mouseup", onMouseUp);
+    return () => window.removeEventListener("mouseup", onMouseUp);
+  }, []);
 
   const [dtr, setDtr] = useState(false);
   const [rts, setRts] = useState(false);
@@ -504,6 +513,7 @@ export function SerialTerminal() {
   // 60ms throttled flush for Build Output and both Serial Monitor panes
   useEffect(() => {
     const timer = window.setInterval(() => {
+      if (isSelectingRef.current) return;
       if (buildDirtyRef.current) {
         buildDirtyRef.current = false;
         const tail = buildTailRef.current ? [buildTailRef.current] : [];
@@ -1235,12 +1245,15 @@ export function SerialTerminal() {
           <div
             ref={buildContainerRef}
             tabIndex={0}
+            onMouseDown={(e) => {
+              isSelectingRef.current = true;
+              e.stopPropagation();
+            }}
             onKeyDown={(e) => handleOutputKeyDown(e, buildContainerRef.current)}
             onScroll={() =>
               handleContainerScroll(buildContainerRef.current, buildPinnedRef)
             }
-            style={{ userSelect: "text" }}
-            className="flex-1 min-h-0 w-full overflow-y-auto bg-[#0c0d10] px-2.5 py-2 font-mono text-xs leading-[1.35] focus:outline-none select-text"
+            className="fluxon-selectable-log flex-1 min-h-0 w-full overflow-y-auto bg-[#0c0d10] px-2.5 py-2 font-mono text-xs leading-[1.35] focus:outline-none select-text"
           >
             {buildLines.length === 0 ? (
               <div className="text-fluxon-dim">
@@ -1303,14 +1316,17 @@ export function SerialTerminal() {
             <div
               ref={serialContainerRef}
               tabIndex={0}
+              onMouseDown={(e) => {
+                isSelectingRef.current = true;
+                e.stopPropagation();
+              }}
               onKeyDown={(e) =>
                 handleOutputKeyDown(e, serialContainerRef.current, "primary")
               }
               onScroll={() =>
                 handleContainerScroll(serialContainerRef.current, serial1PinnedRef)
               }
-              style={{ userSelect: "text" }}
-              className="flex-1 min-h-0 w-full overflow-y-auto bg-[#0c0d10] px-2.5 py-2 font-mono text-xs leading-[1.35] focus:outline-none select-text"
+              className="fluxon-selectable-log flex-1 min-h-0 w-full overflow-y-auto bg-[#0c0d10] px-2.5 py-2 font-mono text-xs leading-[1.35] focus:outline-none select-text"
             >
               {serial1Lines.length === 0 ? (
                 <div className="text-fluxon-dim">
@@ -1350,14 +1366,17 @@ export function SerialTerminal() {
               <div
                 ref={serial2ContainerRef}
                 tabIndex={0}
+                onMouseDown={(e) => {
+                  isSelectingRef.current = true;
+                  e.stopPropagation();
+                }}
                 onKeyDown={(e) =>
                   handleOutputKeyDown(e, serial2ContainerRef.current, "secondary")
                 }
                 onScroll={() =>
                   handleContainerScroll(serial2ContainerRef.current, serial2PinnedRef)
                 }
-                style={{ userSelect: "text" }}
-                className="flex-1 min-h-0 w-full overflow-y-auto bg-[#0c0d10] px-2.5 py-2 font-mono text-xs leading-[1.35] focus:outline-none select-text"
+                className="fluxon-selectable-log flex-1 min-h-0 w-full overflow-y-auto bg-[#0c0d10] px-2.5 py-2 font-mono text-xs leading-[1.35] focus:outline-none select-text"
               >
                 {serial2Lines.length === 0 ? (
                   <div className="text-fluxon-dim">
