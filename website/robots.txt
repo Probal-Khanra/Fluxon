@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fluxon.probal.dpdns.org/sitemap.xml
