@@ -6,7 +6,7 @@
 
 **Zero-bloat, native embedded systems IDE for ESP32, STM32, Arduino & MicroPython — built with Rust & Tauri v2.**
 
-[![Release](https://img.shields.io/badge/release-v1.6.2-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
+[![Release](https://img.shields.io/badge/release-v1.6.3-ef4444?style=flat-square)](https://github.com/Probal-Khanra/Fluxon/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%20(Universal)%20%C2%B7%20Linux%20(deb%20%2F%20AppImage%20%2F%20rpm)-181b22?style=flat-square&labelColor=0c0d10)](https://github.com/Probal-Khanra/Fluxon/releases/latest)
 [![Stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2-181b22?style=flat-square&labelColor=0c0d10)](#build-from-source--project-architecture)
@@ -129,12 +129,12 @@ Download the latest standalone Windows `.exe` (NSIS) or `.msi` installer from **
 To verify your download against the `SHA256SUMS.txt` file attached to each release:
 
 ```powershell
-certutil -hashfile Fluxon_1.6.2_x64-setup.exe SHA256
+certutil -hashfile Fluxon_1.6.3_x64-setup.exe SHA256
 ```
 
 ### macOS Installation (Universal Apple Silicon + Intel — Beta)
 
-Download the universal `.dmg` (`Fluxon_1.6.2_universal.dmg`) from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)** (checksums in `SHA256SUMS-macos.txt`). Drag **Fluxon.app** into **Applications**.
+Download the universal `.dmg` (`Fluxon_1.6.3_universal.dmg`) from **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)** (checksums in `SHA256SUMS-macos.txt`). Drag **Fluxon.app** into **Applications**.
 
 > [!NOTE]
 > **macOS Gatekeeper:** Because Fluxon is an open-source release without a paid Apple Developer ID signature yet, run `xattr -cr /Applications/Fluxon.app` in Terminal if macOS warns on first launch.
