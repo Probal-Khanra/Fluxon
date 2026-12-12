@@ -17,10 +17,11 @@ pub struct MultiFlashResult {
 pub async fn compile_project(
     project_path: String,
     environment: Option<String>,
+    active_file: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<bool, FluxonError> {
-    match pio::compile_project(&app, &state, project_path, environment).await {
+    match pio::compile_project(&app, &state, project_path, environment, active_file).await {
         Ok(success) => Ok(success),
         Err(err) => {
             logger::log_error(&state.app_data_dir, &err);
@@ -35,10 +36,11 @@ pub async fn flash_project(
     port: String,
     environment: Option<String>,
     ota_password: Option<String>,
+    active_file: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<bool, FluxonError> {
-    match pio::flash_project(&app, &state, project_path, port, environment, ota_password).await {
+    match pio::flash_project(&app, &state, project_path, port, environment, ota_password, active_file).await {
         Ok(success) => Ok(success),
         Err(err) => {
             logger::log_error(&state.app_data_dir, &err);
@@ -81,7 +83,7 @@ pub async fn flash_multi_ports(
     }
 
     let compiled =
-        pio::compile_project(&app, &state, project_path.clone(), environment.clone()).await?;
+        pio::compile_project(&app, &state, project_path.clone(), environment.clone(), None).await?;
     if !compiled {
         return Err(FluxonError::new(
             "BUILD_FAILED",

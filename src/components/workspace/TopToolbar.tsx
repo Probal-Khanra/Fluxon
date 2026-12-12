@@ -224,7 +224,7 @@ export function TopToolbar() {
     setBuildState("compiling");
     try {
       await saveAllDirtyTabs();
-      await tauriApi.build.compile(projectPath, boardEnv);
+      await tauriApi.build.compile(projectPath, boardEnv, activeTabPath);
     } catch (err) {
       setToolbarError(formatTauriError(err));
     } finally {
@@ -259,7 +259,8 @@ export function TopToolbar() {
           projectPath,
           targetPort,
           boardEnv,
-          isOta ? resolvedOtaPw : null
+          isOta ? resolvedOtaPw : null,
+          activeTabPath
         );
       }
 

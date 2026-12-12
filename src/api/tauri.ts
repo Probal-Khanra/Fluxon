@@ -116,22 +116,29 @@ export const tauriApi = {
   },
 
   build: {
-    compile: (projectPath: string, environment?: string | null) =>
+    compile: (
+      projectPath: string,
+      environment?: string | null,
+      activeFile?: string | null
+    ) =>
       invoke<boolean>("compile_project", {
         projectPath,
         environment: environment || null,
+        activeFile: activeFile || null,
       }),
     flash: (
       projectPath: string,
       port: string,
       environment?: string | null,
-      otaPassword?: string | null
+      otaPassword?: string | null,
+      activeFile?: string | null
     ) =>
       invoke<boolean>("flash_project", {
         projectPath,
         port,
         environment: environment || null,
         otaPassword: otaPassword ?? null,
+        activeFile: activeFile || null,
       }),
     erase: (projectPath: string, port: string, environment?: string | null) =>
       invoke<boolean>("erase_flash", {
