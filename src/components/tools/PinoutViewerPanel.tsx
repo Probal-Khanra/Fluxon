@@ -105,7 +105,108 @@ function getPinColor(pin: PinDef, filter: BusFilter): string {
   if (pin.buses.includes("i2c")) return "#38bdf8";
   if (pin.buses.includes("spi")) return "#a855f7";
   if (pin.buses.includes("uart")) return "#22c55e";
+  if (pin.buses.includes("adc")) return "#f59e0b";
+  if (pin.buses.includes("pwm")) return "#ec4899";
   return "#a1a1aa";
+}
+
+interface PinPill {
+  text: string;
+  bg: string;
+  border: string;
+  fg: string;
+  width: number;
+}
+
+const BUS_PILL_STYLE: Record<string, { bg: string; border: string; fg: string }> = {
+  i2c: { bg: "#0c2d48", border: "#38bdf8", fg: "#7dd3fc" },
+  spi: { bg: "#2e1065", border: "#a855f7", fg: "#d8b4fe" },
+  uart: { bg: "#052e16", border: "#22c55e", fg: "#86efac" },
+  adc: { bg: "#451a03", border: "#f59e0b", fg: "#fcd34d" },
+  pwm: { bg: "#500724", border: "#ec4899", fg: "#f9a8d4" },
+  power: { bg: "#3b2306", border: "#eab308", fg: "#fde047" },
+  strapping: { bg: "#450a0a", border: "#ef4444", fg: "#fca5a5" },
+};
+
+function getSilkscreenLabel(pin: PinDef): string {
+  const first = pin.label.split("/")[0]?.trim() || pin.gpio || String(pin.pin);
+  return first.length > 6 ? first.slice(0, 6) : first;
+}
+
+function buildPinPills(pin: PinDef): PinPill[] {
+  const measure = (text: string) => Math.max(36, text.length * 6.2 + 12);
+  const upperGpio = (pin.gpio || pin.label).toUpperCase();
+
+  // Power / GND pins get a single bold pill
+  if (
+    pin.buses.includes("power") ||
+    upperGpio === "GND" ||
+    upperGpio === "3V3" ||
+    upperGpio === "3.3V" ||
+    upperGpio === "5V" ||
+    upperGpio === "VIN" ||
+    upperGpio === "VBUS"
+  ) {
+    const isGnd = upperGpio === "GND";
+    const text = pin.gpio || pin.label;
+    return [
+      {
+        text,
+        bg: isGnd ? "#09090b" : "#3f1d1d",
+        border: isGnd ? "#52525b" : "#ef4444",
+        fg: isGnd ? "#f4f4f5" : "#fca5a5",
+        width: measure(text),
+      },
+    ];
+  }
+
+  const pills: PinPill[] = [];
+  const gpioText = pin.gpio || pin.label.split("/")[0]?.trim() || `P${pin.pin}`;
+  pills.push({
+    text: gpioText,
+    bg: "#1e2430",
+    border: "#475569",
+    fg: "#f1f5f9",
+    width: measure(gpioText),
+  });
+
+  // Extract explicit secondary tag from label (e.g. "D22 / SCL" -> "SCL")
+  const parts = pin.label.split("/").map((s) => s.trim()).filter(Boolean);
+  const extraLabel = parts.length > 1 ? parts[1] : null;
+  if (extraLabel && extraLabel.toUpperCase() !== gpioText.toUpperCase()) {
+    const primaryBus = pin.buses.find((b) => b !== "pwm") ?? pin.buses[0] ?? "i2c";
+    const st = BUS_PILL_STYLE[primaryBus] ?? {
+      bg: "#1e293b",
+      border: "#64748b",
+      fg: "#e2e8f0",
+    };
+    pills.push({
+      text: extraLabel.slice(0, 7),
+      bg: st.bg,
+      border: st.border,
+      fg: st.fg,
+      width: measure(extraLabel.slice(0, 7)),
+    });
+  }
+
+  // Add up to 1-2 key bus/warning badges (total max 3 pills per pin)
+  const busPriority = ["strapping", "i2c", "spi", "uart", "adc", "pwm"];
+  for (const bus of busPriority) {
+    if (pills.length >= 3) break;
+    if (!pin.buses.includes(bus)) continue;
+    const label = bus === "strapping" ? "BOOT" : bus.toUpperCase();
+    if (pills.some((p) => p.text.toUpperCase() === label)) continue;
+    const st = BUS_PILL_STYLE[bus];
+    pills.push({
+      text: label,
+      bg: st.bg,
+      border: st.border,
+      fg: st.fg,
+      width: measure(label),
+    });
+  }
+
+  return pills;
 }
 
 function validatePinoutJson(raw: string): { board: BoardPinout | null; error: string | null } {
@@ -192,11 +293,11 @@ export function PinoutViewerPanel() {
 
   const activePin = hoveredPin ?? selectedPin;
   const rows = Math.max(board.leftPins.length, board.rightPins.length);
-  const rowHeight = 24;
-  const svgHeight = rows * rowHeight + 80;
-  const svgWidth = 560;
-  const boardX = 180;
-  const boardWidth = 200;
+  const rowHeight = 25;
+  const svgHeight = rows * rowHeight + 84;
+  const svgWidth = 660;
+  const boardWidth = 176;
+  const boardX = (svgWidth - boardWidth) / 2;
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -417,16 +518,27 @@ export function PinoutViewerPanel() {
             y={24}
             width={boardWidth}
             height={svgHeight - 44}
-            rx={10}
-            fill="#111114"
-            stroke="#27272a"
+            rx={12}
+            fill="#111318"
+            stroke="#2e3442"
             strokeWidth={2}
           />
+          {/* 4 Corner Mounting Holes */}
+          {[
+            [boardX + 12, 36],
+            [boardX + boardWidth - 12, 36],
+            [boardX + 12, svgHeight - 32],
+            [boardX + boardWidth - 12, svgHeight - 32],
+          ].map(([hx, hy], i) => (
+            <g key={`hole-${i}`}>
+              <circle cx={hx} cy={hy} r={4.5} fill="#090a0d" stroke="#3f4656" strokeWidth={1.2} />
+            </g>
+          ))}
           <rect
-            x={boardX + boardWidth / 2 - 26}
+            x={boardX + boardWidth / 2 - 24}
             y={14}
-            width={52}
-            height={22}
+            width={48}
+            height={20}
             rx={3}
             fill="#27272a"
             stroke="#52525b"
@@ -434,22 +546,23 @@ export function PinoutViewerPanel() {
           />
           <text
             x={boardX + boardWidth / 2}
-            y={29}
+            y={27.5}
             textAnchor="middle"
-            fill="#a1a1aa"
+            fill="#d4d4d8"
             fontSize={9}
+            fontWeight="600"
             fontFamily="JetBrains Mono, monospace"
           >
             USB
           </text>
           <rect
-            x={boardX + 55}
-            y={svgHeight / 2 - 42}
-            width={110}
-            height={84}
+            x={boardX + 36}
+            y={svgHeight / 2 - 38}
+            width={boardWidth - 72}
+            height={76}
             rx={6}
-            fill="#18181b"
-            stroke="#3f3f46"
+            fill="#181b22"
+            stroke="#333a4a"
             strokeWidth={1.5}
           />
           <text
@@ -457,8 +570,8 @@ export function PinoutViewerPanel() {
             y={svgHeight / 2 - 4}
             textAnchor="middle"
             fill="#fafafa"
-            fontSize={10}
-            fontWeight="600"
+            fontSize={9.5}
+            fontWeight="700"
             fontFamily="JetBrains Mono, monospace"
           >
             {board.id.toUpperCase()}
@@ -467,101 +580,178 @@ export function PinoutViewerPanel() {
             x={boardX + boardWidth / 2}
             y={svgHeight / 2 + 12}
             textAnchor="middle"
-            fill="#71717a"
-            fontSize={9}
+            fill="#8b92a5"
+            fontSize={8.5}
             fontFamily="JetBrains Mono, monospace"
           >
             {board.logicVoltage}
           </text>
 
           {board.leftPins.map((pin, idx) => {
-            const y = 56 + idx * rowHeight;
+            const y = 58 + idx * rowHeight;
             const matches = busFilter === "all" || pin.buses.includes(busFilter);
             const color = getPinColor(pin, busFilter);
             const isSelected = activePin?.pin === pin.pin;
+            const silk = getSilkscreenLabel(pin);
+            const pills = buildPinPills(pin);
+            const pillGap = 4;
+
+            // Compute chained pill x positions going outward to the left
+            let cursorX = boardX - 14;
+            const placedPills = pills.map((p) => {
+              const x = cursorX - p.width;
+              cursorX = x - pillGap;
+              return { ...p, x };
+            });
+            const outerX = placedPills.length > 0 ? placedPills[placedPills.length - 1].x : boardX - 14;
 
             return (
               <g
                 key={`L-${pin.pin}-${idx}`}
                 className="cursor-pointer"
-                opacity={matches ? 1 : 0.25}
+                opacity={matches ? 1 : 0.2}
                 onMouseEnter={() => setHoveredPin(pin)}
                 onMouseLeave={() => setHoveredPin(null)}
                 onClick={() => setSelectedPin(pin)}
               >
+                <line
+                  x1={outerX}
+                  y1={y}
+                  x2={boardX + 10}
+                  y2={y}
+                  stroke={isSelected ? "#fafafa" : color}
+                  strokeWidth={1.5}
+                />
                 <circle
-                  cx={boardX + 14}
+                  cx={boardX + 12}
                   cy={y}
-                  r={isSelected ? 6 : 4.5}
+                  r={isSelected ? 5.5 : 4}
                   fill={color}
                   stroke={isSelected ? "#fafafa" : "#09090b"}
                   strokeWidth={1.5}
                 />
-                <line
-                  x1={boardX - 8}
-                  y1={y}
-                  x2={boardX + 8}
-                  y2={y}
-                  stroke={color}
-                  strokeWidth={1.5}
-                />
                 <text
-                  x={boardX - 14}
-                  y={y + 3.5}
-                  textAnchor="end"
-                  fill={isSelected ? "#fafafa" : color}
-                  fontSize={11}
+                  x={boardX + 20}
+                  y={y + 3}
+                  textAnchor="start"
+                  fill={isSelected ? "#ffffff" : "#9ca3af"}
+                  fontSize={8.5}
                   fontWeight={isSelected ? "700" : "500"}
                   fontFamily="JetBrains Mono, monospace"
                 >
-                  {pin.label}
+                  {silk}
                 </text>
+                {placedPills.map((p, pIdx) => (
+                  <g key={`Lp-${pIdx}`}>
+                    <rect
+                      x={p.x}
+                      y={y - 8}
+                      width={p.width}
+                      height={16}
+                      rx={4}
+                      fill={p.bg}
+                      stroke={isSelected ? "#fafafa" : p.border}
+                      strokeWidth={isSelected ? 1.4 : 1}
+                    />
+                    <text
+                      x={p.x + p.width / 2}
+                      y={y + 3}
+                      textAnchor="middle"
+                      fill={p.fg}
+                      fontSize={9}
+                      fontWeight="600"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {p.text}
+                    </text>
+                  </g>
+                ))}
               </g>
             );
           })}
 
           {board.rightPins.map((pin, idx) => {
-            const y = 56 + idx * rowHeight;
+            const y = 58 + idx * rowHeight;
             const matches = busFilter === "all" || pin.buses.includes(busFilter);
             const color = getPinColor(pin, busFilter);
             const isSelected = activePin?.pin === pin.pin;
+            const silk = getSilkscreenLabel(pin);
+            const pills = buildPinPills(pin);
+            const pillGap = 4;
+
+            let cursorX = boardX + boardWidth + 14;
+            const placedPills = pills.map((p) => {
+              const x = cursorX;
+              cursorX = x + p.width + pillGap;
+              return { ...p, x };
+            });
+            const outerX =
+              placedPills.length > 0
+                ? placedPills[placedPills.length - 1].x +
+                  placedPills[placedPills.length - 1].width
+                : boardX + boardWidth + 14;
 
             return (
               <g
                 key={`R-${pin.pin}-${idx}`}
                 className="cursor-pointer"
-                opacity={matches ? 1 : 0.25}
+                opacity={matches ? 1 : 0.2}
                 onMouseEnter={() => setHoveredPin(pin)}
                 onMouseLeave={() => setHoveredPin(null)}
                 onClick={() => setSelectedPin(pin)}
               >
+                <line
+                  x1={boardX + boardWidth - 10}
+                  y1={y}
+                  x2={outerX}
+                  y2={y}
+                  stroke={isSelected ? "#fafafa" : color}
+                  strokeWidth={1.5}
+                />
                 <circle
-                  cx={boardX + boardWidth - 14}
+                  cx={boardX + boardWidth - 12}
                   cy={y}
-                  r={isSelected ? 6 : 4.5}
+                  r={isSelected ? 5.5 : 4}
                   fill={color}
                   stroke={isSelected ? "#fafafa" : "#09090b"}
                   strokeWidth={1.5}
                 />
-                <line
-                  x1={boardX + boardWidth - 8}
-                  y1={y}
-                  x2={boardX + boardWidth + 8}
-                  y2={y}
-                  stroke={color}
-                  strokeWidth={1.5}
-                />
                 <text
-                  x={boardX + boardWidth + 14}
-                  y={y + 3.5}
-                  textAnchor="start"
-                  fill={isSelected ? "#fafafa" : color}
-                  fontSize={11}
+                  x={boardX + boardWidth - 20}
+                  y={y + 3}
+                  textAnchor="end"
+                  fill={isSelected ? "#ffffff" : "#9ca3af"}
+                  fontSize={8.5}
                   fontWeight={isSelected ? "700" : "500"}
                   fontFamily="JetBrains Mono, monospace"
                 >
-                  {pin.label}
+                  {silk}
                 </text>
+                {placedPills.map((p, pIdx) => (
+                  <g key={`Rp-${pIdx}`}>
+                    <rect
+                      x={p.x}
+                      y={y - 8}
+                      width={p.width}
+                      height={16}
+                      rx={4}
+                      fill={p.bg}
+                      stroke={isSelected ? "#fafafa" : p.border}
+                      strokeWidth={isSelected ? 1.4 : 1}
+                    />
+                    <text
+                      x={p.x + p.width / 2}
+                      y={y + 3}
+                      textAnchor="middle"
+                      fill={p.fg}
+                      fontSize={9}
+                      fontWeight="600"
+                      fontFamily="JetBrains Mono, monospace"
+                    >
+                      {p.text}
+                    </text>
+                  </g>
+                ))}
               </g>
             );
           })}
