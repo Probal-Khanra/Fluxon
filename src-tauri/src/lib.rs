@@ -74,6 +74,7 @@ pub fn run() {
             commands::serial_cmd::send_serial_secondary,
             commands::serial_cmd::set_dtr_rts,
             commands::serial_cmd::hard_reset_board,
+            commands::serial_cmd::enter_bootloader,
             commands::serial_cmd::append_serial_log,
             commands::config_cmd::read_pio_config,
             commands::config_cmd::write_pio_config,

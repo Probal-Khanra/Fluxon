@@ -33,7 +33,6 @@ import {
   Stethoscope,
   Terminal,
   Undo2,
-  Wand2,
   Zap,
 } from "lucide-react";
 import { formatTauriError, tauriApi } from "@/api/tauri";
@@ -433,11 +432,6 @@ export function TopToolbar() {
         label: "Insert Hardware Snippet...",
         action: () => setActiveModal("snippets"),
       },
-      {
-        label: "Sensor / Peripheral Generator...",
-        disabled: !activeTabPath,
-        action: () => setActiveModal("sensors"),
-      },
     ],
     Project: [
       {
@@ -659,13 +653,6 @@ export function TopToolbar() {
           id: "wb-gen",
           label: "GENERATE",
           actions: [
-            {
-              id: "sensor-gen",
-              label: "Sensors",
-              icon: Wand2,
-              disabled: !activeTabPath,
-              onClick: () => setActiveModal("sensors"),
-            },
             {
               id: "snippets",
               label: "Snippets",

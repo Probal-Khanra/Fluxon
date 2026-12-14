@@ -22,6 +22,50 @@ function formatDelta(delta: number): string {
   return `${sign}${formatBytes(Math.abs(delta))}`;
 }
 
+interface SubsystemBucket {
+  id: string;
+  label: string;
+  color: string;
+  bytes: number;
+}
+
+function classifySubsystem(symName: string): string {
+  const n = symName.toLowerCase();
+  if (/wifi|lwip|tcp|udp|http|ssl|tls|mbedtls|eth|netif|dhcp|dns/.test(n)) {
+    return "wifi";
+  }
+  if (/ble|nimble|bluedroid|bt_|gatt|gap|hci/.test(n)) {
+    return "ble";
+  }
+  if (
+    /freertos|xtask|xqueue|xsemaphore|esp_|hal_|adc|spi|i2c|uart|gpio|ledc|print|stream|string|arduino|wire|sd_|fs|littlefs|spiffs|nvs/.test(
+      n
+    )
+  ) {
+    return "core";
+  }
+  return "user";
+}
+
+function computeSubsystemBreakdown(symbols: MemoryAnalysis["symbols"]): SubsystemBucket[] {
+  const totals: Record<string, number> = {
+    wifi: 0,
+    ble: 0,
+    core: 0,
+    user: 0,
+  };
+  for (const sym of symbols) {
+    const key = classifySubsystem(sym.name);
+    totals[key] = (totals[key] ?? 0) + sym.sizeBytes;
+  }
+  return [
+    { id: "user", label: "Sketch / App", color: "#22c55e", bytes: totals.user },
+    { id: "core", label: "Core & Drivers", color: "#f59e0b", bytes: totals.core },
+    { id: "wifi", label: "Wi-Fi / Net", color: "#38bdf8", bytes: totals.wifi },
+    { id: "ble", label: "BLE / BT", color: "#a855f7", bytes: totals.ble },
+  ].filter((b) => b.bytes > 0);
+}
+
 export function MemoryMapPanel() {
   const projectPath = useProjectStore((s) => s.projectPath);
   const projectMode = useProjectStore((s) => s.projectMode);
@@ -101,6 +145,15 @@ export function MemoryMapPanel() {
     });
     return list;
   }, [analysis, search, sortBy, sortAsc]);
+
+  const subsystemBreakdown = useMemo(
+    () => (analysis ? computeSubsystemBreakdown(analysis.symbols) : []),
+    [analysis]
+  );
+  const subsystemTotalBytes = useMemo(
+    () => subsystemBreakdown.reduce((sum, b) => sum + b.bytes, 0),
+    [subsystemBreakdown]
+  );
 
   const toggleSort = (col: "size" | "name") => {
     if (sortBy === col) {
@@ -236,6 +289,45 @@ export function MemoryMapPanel() {
                   />
                 </div>
               </div>
+
+              {subsystemBreakdown.length > 0 && subsystemTotalBytes > 0 && (
+                <div className="pt-2 border-t border-fluxon-border space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-fluxon-muted">
+                    <span>Top Symbols Breakdown</span>
+                    <span>{formatBytes(subsystemTotalBytes)}</span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-fluxon-surface border border-fluxon-border overflow-hidden flex">
+                    {subsystemBreakdown.map((b) => (
+                      <div
+                        key={b.id}
+                        title={`${b.label}: ${formatBytes(b.bytes)} (${((b.bytes / subsystemTotalBytes) * 100).toFixed(1)}%)`}
+                        style={{
+                          width: `${Math.max(2, (b.bytes / subsystemTotalBytes) * 100)}%`,
+                          backgroundColor: b.color,
+                        }}
+                        className="h-full border-r border-fluxon-bg/60 last:border-r-0"
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {subsystemBreakdown.map((b) => (
+                      <span
+                        key={b.id}
+                        className="inline-flex items-center gap-1 text-[10px] font-mono text-fluxon-muted"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: b.color }}
+                        />
+                        <span className="text-fluxon-text">{b.label}</span>
+                        <span>
+                          {((b.bytes / subsystemTotalBytes) * 100).toFixed(0)}%
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Symbol Filter */}

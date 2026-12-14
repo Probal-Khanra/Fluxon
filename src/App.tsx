@@ -13,7 +13,6 @@ import { HardwareCalcPanel } from "@/components/tools/HardwareCalcPanel";
 import { MultiFlashModal } from "@/components/tools/MultiFlashModal";
 import { PinConflictModal } from "@/components/tools/PinConflictModal";
 import { PinoutViewerPanel } from "@/components/tools/PinoutViewerPanel";
-import { SensorWizardModal } from "@/components/tools/SensorWizardModal";
 import { SettingsModal } from "@/components/tools/SettingsModal";
 import { SnapshotModal } from "@/components/tools/SnapshotModal";
 import { SnippetModal } from "@/components/tools/SnippetModal";
@@ -157,10 +156,6 @@ export default function App() {
       />
       <PinConflictModal
         isOpen={activeModal === "pinConflicts"}
-        onClose={closeModal}
-      />
-      <SensorWizardModal
-        isOpen={activeModal === "sensors"}
         onClose={closeModal}
       />
       <DocsModal

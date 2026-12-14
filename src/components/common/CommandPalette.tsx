@@ -23,7 +23,6 @@ import {
   Sparkles,
   Stethoscope,
   Trash2,
-  Wand2,
   Zap,
 } from "lucide-react";
 import { tauriApi } from "@/api/tauri";
@@ -231,14 +230,6 @@ export function CommandPalette() {
         icon: Code2,
         requiresProject: true,
         run: () => setActiveModal("snippets"),
-      },
-      {
-        id: "sensors",
-        label: "Sensor / Peripheral Code Generator...",
-        category: "Edit",
-        icon: Wand2,
-        requiresProject: true,
-        run: () => setActiveModal("sensors"),
       },
       {
         id: "examples",

@@ -159,6 +159,7 @@ function usePlotterStream(pausedRef: React.MutableRefObject<boolean>): PlotterSt
 interface PlotterViewportProps {
   stream: PlotterStreamState;
   windowSize: 50 | 200 | 500;
+  threshold: number | null;
   cardHeader?: {
     label: string;
     connected: boolean;
@@ -168,12 +169,15 @@ interface PlotterViewportProps {
 function PlotterViewport({
   stream,
   windowSize,
+  threshold,
   cardHeader,
 }: PlotterViewportProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const windowSizeRef = useRef(windowSize);
   windowSizeRef.current = windowSize;
+  const thresholdRef = useRef(threshold);
+  thresholdRef.current = threshold;
 
   const {
     samplesRef,
@@ -252,6 +256,11 @@ function PlotterViewport({
     }
 
     if (!Number.isFinite(minY) || !Number.isFinite(maxY)) return;
+    const activeThreshold = thresholdRef.current;
+    if (activeThreshold !== null && Number.isFinite(activeThreshold)) {
+      if (activeThreshold < minY) minY = activeThreshold;
+      if (activeThreshold > maxY) maxY = activeThreshold;
+    }
     if (minY === maxY) {
       minY -= 1;
       maxY += 1;
@@ -298,6 +307,27 @@ function PlotterViewport({
       });
       ctx.stroke();
     });
+
+    // Optional Threshold Marker Line
+    if (activeThreshold !== null && Number.isFinite(activeThreshold)) {
+      const ty = padTop + ((maxY - activeThreshold) / (maxY - minY)) * plotH;
+      if (ty >= padTop && ty <= padTop + plotH) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, ty);
+        ctx.lineTo(w - padRight, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.textAlign = "left";
+        ctx.fillText(`THR ${activeThreshold}`, padLeft + 6, Math.max(padTop + 10, ty - 4));
+        ctx.restore();
+      }
+    }
   }, [samplesRef, channelsRef, hiddenChannelsRef]);
 
   // Continuous 60 FPS requestAnimationFrame render loop reading directly from ref buffers
@@ -342,6 +372,11 @@ function PlotterViewport({
             const color = CHANNEL_COLORS[idx % CHANNEL_COLORS.length];
             const hidden = !!hiddenChannels[ch];
             const val = latestValues[ch];
+            const exceeded =
+              !hidden &&
+              threshold !== null &&
+              typeof val === "number" &&
+              val > threshold;
             return (
               <button
                 key={ch}
@@ -350,7 +385,9 @@ function PlotterViewport({
                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono border transition-opacity ${
                   hidden
                     ? "opacity-40 bg-fluxon-bg border-fluxon-border"
-                    : "bg-fluxon-elevated border-fluxon-border"
+                    : exceeded
+                      ? "bg-amber-500/15 border-amber-400/70"
+                      : "bg-fluxon-elevated border-fluxon-border"
                 }`}
               >
                 <span
@@ -358,7 +395,11 @@ function PlotterViewport({
                   style={{ backgroundColor: color }}
                 />
                 <span className="text-fluxon-muted">{ch}:</span>
-                <span className="text-fluxon-text font-semibold tabular-nums">
+                <span
+                  className={`font-semibold tabular-nums ${
+                    exceeded ? "text-amber-300" : "text-fluxon-text"
+                  }`}
+                >
                   {typeof val === "number" ? val.toFixed(2) : "--"}
                 </span>
               </button>
@@ -406,8 +447,16 @@ export function TelemetryPlotterPanel() {
 
   const [paused, setPaused] = useState(false);
   const [windowSize, setWindowSize] = useState<50 | 200 | 500>(200);
+  const [thresholdInput, setThresholdInput] = useState("");
   const [simulating, setSimulating] = useState(false);
   const [dualMode, setDualMode] = useState(secondaryConnected);
+
+  const parsedThreshold = (() => {
+    const trimmed = thresholdInput.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : null;
+  })();
 
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -556,6 +605,16 @@ export function TelemetryPlotterPanel() {
             </button>
           )}
 
+          <input
+            type="number"
+            step="any"
+            value={thresholdInput}
+            onChange={(e) => setThresholdInput(e.target.value)}
+            placeholder="Thr..."
+            title="Optional warning threshold line (e.g. 30)"
+            className="w-16 px-2 py-1 rounded bg-fluxon-bg border border-fluxon-border text-[11px] font-mono text-fluxon-text placeholder:text-fluxon-dim focus:outline-none focus:border-amber-400"
+          />
+
           <select
             value={windowSize}
             onChange={(e) => setWindowSize(Number(e.target.value) as 50 | 200 | 500)}
@@ -619,6 +678,7 @@ export function TelemetryPlotterPanel() {
           <PlotterViewport
             stream={primaryStream}
             windowSize={windowSize}
+            threshold={parsedThreshold}
             cardHeader={{
               label: `${selectedPort || "Primary Port"} · ${baudRate}`,
               connected: serialConnected,
@@ -627,6 +687,7 @@ export function TelemetryPlotterPanel() {
           <PlotterViewport
             stream={secondaryStream}
             windowSize={windowSize}
+            threshold={parsedThreshold}
             cardHeader={{
               label: `${secondaryPort || "Secondary Port"} · ${secondaryBaudRate}`,
               connected: secondaryConnected,
@@ -634,7 +695,11 @@ export function TelemetryPlotterPanel() {
           />
         </div>
       ) : (
-        <PlotterViewport stream={primaryStream} windowSize={windowSize} />
+        <PlotterViewport
+          stream={primaryStream}
+          windowSize={windowSize}
+          threshold={parsedThreshold}
+        />
       )}
     </div>
   );

@@ -280,3 +280,34 @@ pub fn hard_reset_board(state: &AppState) -> Result<(), FluxonError> {
     );
     Ok(())
 }
+
+pub fn enter_bootloader(state: &AppState) -> Result<(), FluxonError> {
+    let mut guard = state
+        .serial
+        .lock()
+        .map_err(|e| FluxonError::lock("engine::serial", e))?;
+
+    let handle = guard.as_mut().ok_or_else(|| {
+        FluxonError::new(
+            "SERIAL_NOT_CONNECTED",
+            "engine::serial",
+            "Serial port is not connected",
+        )
+    })?;
+
+    // Standard ESP32 / ESP8266 DTR/RTS bootloader sequence (IO0=LOW on EN rising edge)
+    let _ = handle.port.write_data_terminal_ready(false);
+    let _ = handle.port.write_request_to_send(true);
+    std::thread::sleep(Duration::from_millis(100));
+    let _ = handle.port.write_data_terminal_ready(true);
+    let _ = handle.port.write_request_to_send(false);
+    std::thread::sleep(Duration::from_millis(50));
+    let _ = handle.port.write_data_terminal_ready(false);
+
+    logger::log_info(
+        &state.app_data_dir,
+        "engine::serial",
+        &format!("Bootloader sequence sent on {}", handle.port_name),
+    );
+    Ok(())
+}

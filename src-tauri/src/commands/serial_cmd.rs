@@ -75,6 +75,11 @@ pub async fn hard_reset_board(state: State<'_, AppState>) -> Result<(), FluxonEr
 }
 
 #[tauri::command]
+pub async fn enter_bootloader(state: State<'_, AppState>) -> Result<(), FluxonError> {
+    serial::enter_bootloader(&state)
+}
+
+#[tauri::command]
 pub async fn append_serial_log(
     project_path: String,
     file_name: String,

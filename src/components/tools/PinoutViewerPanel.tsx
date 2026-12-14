@@ -10,6 +10,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { tauriApi } from "@/api/tauri";
+import { useProjectStore } from "@/store/useProjectStore";
 import {
   PinoutBuilderModal,
   type BuilderBoardPinout,
@@ -238,10 +239,103 @@ function validatePinoutJson(raw: string): { board: BoardPinout | null; error: st
   }
 }
 
+interface PinUsageInfo {
+  lines: number[];
+  snippets: string[];
+}
+
+function matchPinToken(pin: PinDef, token: string): boolean {
+  const clean = token.trim().toUpperCase();
+  const gpio = (pin.gpio || "").toUpperCase();
+  const silk = (pin.label.split("/")[0] || "").trim().toUpperCase();
+  if (clean === gpio || clean === silk) return true;
+  if (/^\d+$/.test(clean)) {
+    const gpioNum = gpio.match(/^(?:GPIO|GP|P)?(\d+)$/)?.[1];
+    if (gpioNum === clean) return true;
+    const silkNum = silk.match(/^D?(\d+)$/)?.[1];
+    if (silkNum === clean) return true;
+  }
+  return false;
+}
+
+function extractUsedPinMap(
+  code: string | undefined,
+  pins: PinDef[]
+): Map<number, PinUsageInfo> {
+  const usage = new Map<number, PinUsageInfo>();
+  if (!code) return usage;
+
+  const lines = code.split(/\r?\n/);
+  const recordToken = (token: string, lineNum: number, snippet: string) => {
+    for (const pin of pins) {
+      if (pin.buses.includes("power")) continue;
+      if (matchPinToken(pin, token)) {
+        const prev = usage.get(pin.pin) ?? { lines: [], snippets: [] };
+        if (!prev.lines.includes(lineNum)) {
+          prev.lines.push(lineNum);
+          prev.snippets.push(snippet.trim());
+        }
+        usage.set(pin.pin, prev);
+      }
+    }
+  };
+
+  const singleArgFnRe =
+    /\b(?:pinMode|digitalWrite|digitalRead|analogRead|analogWrite|ledcAttach|ledcAttachPin|Pin|PWM|ADC)\s*\(\s*(?:Pin\s*\(\s*)?([A-Za-z0-9_]+)/g;
+  const wireBeginRe = /\bWire\.begin\s*\(\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)/g;
+  const gpioNumRe = /\bGPIO_NUM_(\d+)\b/g;
+  const constPinRe =
+    /(?:constexpr|const)\s+[A-Za-z0-9_:*&\s]+\b([A-Za-z0-9_]*(?:PIN|LED|SDA|SCL|RX|TX|CS|SCK|MISO|MOSI|TRIG|ECHO|PWM|BTN|BUTTON|RELAY|SENSOR)[A-Za-z0-9_]*)\s*=\s*(\d+|D\d+|A\d+)\b/i;
+  const definePinRe =
+    /^\s*#define\s+([A-Za-z0-9_]*(?:PIN|LED|SDA|SCL|RX|TX|CS|SCK|MISO|MOSI|TRIG|ECHO|PWM|BTN|BUTTON|RELAY|SENSOR)[A-Za-z0-9_]*)\s+(\d+|D\d+|A\d+)\b/i;
+
+  lines.forEach((rawLine, idx) => {
+    const lineNum = idx + 1;
+    const line = rawLine.replace(/\/\/.*$/, "").replace(/#.*$/, (m) =>
+      rawLine.trimStart().startsWith("#define") ? m : ""
+    );
+    if (!line.trim()) return;
+
+    let m: RegExpExecArray | null;
+    singleArgFnRe.lastIndex = 0;
+    while ((m = singleArgFnRe.exec(line)) !== null) {
+      recordToken(m[1], lineNum, rawLine);
+    }
+
+    wireBeginRe.lastIndex = 0;
+    while ((m = wireBeginRe.exec(line)) !== null) {
+      recordToken(m[1], lineNum, rawLine);
+      recordToken(m[2], lineNum, rawLine);
+    }
+
+    gpioNumRe.lastIndex = 0;
+    while ((m = gpioNumRe.exec(line)) !== null) {
+      recordToken(m[1], lineNum, rawLine);
+    }
+
+    const constMatch = line.match(constPinRe);
+    if (constMatch?.[2]) {
+      recordToken(constMatch[2], lineNum, rawLine);
+    }
+
+    const defMatch = rawLine.match(definePinRe);
+    if (defMatch?.[2]) {
+      recordToken(defMatch[2], lineNum, rawLine);
+    }
+  });
+
+  return usage;
+}
+
 export function PinoutViewerPanel() {
+  const openTabs = useProjectStore((s) => s.openTabs);
+  const activeTabPath = useProjectStore((s) => s.activeTabPath);
+  const activeTabContent = openTabs.find((t) => t.path === activeTabPath)?.content;
+
   const [customBoards, setCustomBoards] = useState<BoardPinout[]>([]);
   const [boardId, setBoardId] = useState<string>(BUILTIN_BOARDS[0].id);
   const [busFilter, setBusFilter] = useState<BusFilter>("all");
+  const [highlightUsed, setHighlightUsed] = useState(true);
   const [selectedPin, setSelectedPin] = useState<PinDef | null>(null);
   const [hoveredPin, setHoveredPin] = useState<PinDef | null>(null);
 
@@ -278,6 +372,11 @@ export function PinoutViewerPanel() {
   const board = useMemo(
     () => allBoards.find((b) => b.id === boardId) ?? BUILTIN_BOARDS[0],
     [allBoards, boardId]
+  );
+
+  const usedPinMap = useMemo(
+    () => extractUsedPinMap(activeTabContent, [...board.leftPins, ...board.rightPins]),
+    [activeTabContent, board]
   );
 
   const handleDeleteCustomBoard = async () => {
@@ -473,6 +572,21 @@ export function PinoutViewerPanel() {
             </button>
           );
         })}
+        {usedPinMap.size > 0 && (
+          <button
+            type="button"
+            onClick={() => setHighlightUsed((v) => !v)}
+            title="Highlight pins referenced in the active editor tab"
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+              highlightUsed
+                ? "bg-cyan-500/15 border-cyan-400/60 text-cyan-300"
+                : "bg-fluxon-bg border-fluxon-border text-fluxon-muted hover:text-fluxon-text"
+            }`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+            <span>Used in Code ({usedPinMap.size})</span>
+          </button>
+        )}
       </div>
 
       {/* Interactive Zoomable & Pannable SVG Diagram */}
@@ -592,6 +706,7 @@ export function PinoutViewerPanel() {
             const matches = busFilter === "all" || pin.buses.includes(busFilter);
             const color = getPinColor(pin, busFilter);
             const isSelected = activePin?.pin === pin.pin;
+            const isUsed = highlightUsed && usedPinMap.has(pin.pin);
             const silk = getSilkscreenLabel(pin);
             const pills = buildPinPills(pin);
             const pillGap = 4;
@@ -630,6 +745,16 @@ export function PinoutViewerPanel() {
                   stroke={isSelected ? "#fafafa" : "#09090b"}
                   strokeWidth={1.5}
                 />
+                {isUsed && (
+                  <circle
+                    cx={boardX + 12}
+                    cy={y}
+                    r={7.5}
+                    fill="none"
+                    stroke={pin.buses.includes("strapping") ? "#ef4444" : "#22d3ee"}
+                    strokeWidth={1.5}
+                  />
+                )}
                 <text
                   x={boardX + 20}
                   y={y + 3}
@@ -675,6 +800,7 @@ export function PinoutViewerPanel() {
             const matches = busFilter === "all" || pin.buses.includes(busFilter);
             const color = getPinColor(pin, busFilter);
             const isSelected = activePin?.pin === pin.pin;
+            const isUsed = highlightUsed && usedPinMap.has(pin.pin);
             const silk = getSilkscreenLabel(pin);
             const pills = buildPinPills(pin);
             const pillGap = 4;
@@ -716,6 +842,16 @@ export function PinoutViewerPanel() {
                   stroke={isSelected ? "#fafafa" : "#09090b"}
                   strokeWidth={1.5}
                 />
+                {isUsed && (
+                  <circle
+                    cx={boardX + boardWidth - 12}
+                    cy={y}
+                    r={7.5}
+                    fill="none"
+                    stroke={pin.buses.includes("strapping") ? "#ef4444" : "#22d3ee"}
+                    strokeWidth={1.5}
+                  />
+                )}
                 <text
                   x={boardX + boardWidth - 20}
                   y={y + 3}
@@ -779,6 +915,14 @@ export function PinoutViewerPanel() {
                 </span>
               ))}
             </div>
+            {usedPinMap.get(activePin.pin) && (
+              <p className="text-[11px] font-mono text-cyan-300 truncate">
+                Used in code (line {usedPinMap.get(activePin.pin)!.lines.join(", ")}):{" "}
+                <span className="text-fluxon-muted">
+                  {usedPinMap.get(activePin.pin)!.snippets[0]}
+                </span>
+              </p>
+            )}
             {activePin.warning && (
               <p className="text-[11px] text-fluxon-warning flex items-center gap-1.5">
                 <AlertTriangle className="w-3 h-3 shrink-0" />

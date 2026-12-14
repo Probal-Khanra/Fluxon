@@ -186,6 +186,7 @@ export const tauriApi = {
     setDtrRts: (dtr: boolean, rts: boolean) =>
       invoke<void>("set_dtr_rts", { dtr, rts }),
     hardReset: () => invoke<void>("hard_reset_board"),
+    enterBootloader: () => invoke<void>("enter_bootloader"),
     appendLog: (projectPath: string, fileName: string, content: string) =>
       invoke<void>("append_serial_log", { projectPath, fileName, content }),
     onData: (handler: (event: SerialDataEvent) => void): Promise<UnlistenFn> =>

@@ -29,7 +29,6 @@ export type ActiveToolModal =
   | "about"
   | "examples"
   | "pinConflicts"
-  | "sensors"
   | "docs"
   | "multiFlash";
 

@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   Radio,
+  RotateCcw,
   Send,
   Terminal,
   Trash2,
@@ -99,6 +100,42 @@ function getSerialLineClass(line: string): string {
   return "text-[#f1f3f8]";
 }
 
+function renderSerialLine(line: string) {
+  if (!line) return "\u00a0";
+  if (/Guru Meditation|ERROR|\bERR\b|\bWARN(?:ING)?\b|^\[Fluxon/i.test(line)) {
+    return line;
+  }
+  // Highlight key:value or "key":value telemetry pairs inline without breaking text selection
+  const kvRegex = /("?[a-zA-Z_][a-zA-Z0-9_.-]*"?\s*[:=]\s*)(-?\d+(?:\.\d+)?)/g;
+  if (!kvRegex.test(line)) {
+    return line;
+  }
+  kvRegex.lastIndex = 0;
+  const parts: Array<JSX.Element | string> = [];
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  while ((match = kvRegex.exec(line)) !== null) {
+    if (match.index > lastIdx) {
+      parts.push(line.slice(lastIdx, match.index));
+    }
+    parts.push(
+      <span key={`k-${match.index}`} className="text-sky-300">
+        {match[1]}
+      </span>
+    );
+    parts.push(
+      <span key={`v-${match.index}`} className="text-emerald-300 font-semibold">
+        {match[2]}
+      </span>
+    );
+    lastIdx = match.index + match[0].length;
+  }
+  if (lastIdx < line.length) {
+    parts.push(line.slice(lastIdx));
+  }
+  return parts;
+}
+
 function renderBuildLineWithLinks(
   line: string,
   onOpenLocation: (rawPath: string, lineNum: number, colNum: number) => void
@@ -152,6 +189,8 @@ interface SerialPaneHeaderProps {
   onToggleDtr: () => void;
   rts: boolean;
   onToggleRts: () => void;
+  onHardReset?: () => void;
+  onEnterBoot?: () => void;
   onClear: () => void;
   portPlaceholder: string;
   dtrRtsTitlePrefix?: string;
@@ -169,6 +208,8 @@ function SerialPaneHeader({
   onToggleDtr,
   rts,
   onToggleRts,
+  onHardReset,
+  onEnterBoot,
   onClear,
   portPlaceholder,
   dtrRtsTitlePrefix = "",
@@ -250,6 +291,31 @@ function SerialPaneHeader({
         >
           RTS
         </button>
+
+        {onHardReset && (
+          <button
+            type="button"
+            onClick={onHardReset}
+            disabled={!connected}
+            title="Hardware Reset (RTS pulse)"
+            className="h-6 px-1.5 rounded text-[10px] font-mono inline-flex items-center gap-1 text-fluxon-muted hover:text-fluxon-text hover:bg-fluxon-elevated/60 disabled:opacity-35 transition-colors"
+          >
+            <RotateCcw className="w-2.5 h-2.5" />
+            <span>Reset</span>
+          </button>
+        )}
+
+        {onEnterBoot && (
+          <button
+            type="button"
+            onClick={onEnterBoot}
+            disabled={!connected}
+            title="Enter ROM Bootloader (ESP32/ESP8266 DTR+RTS sequence)"
+            className="h-6 px-1.5 rounded text-[10px] font-mono text-fluxon-muted hover:text-amber-300 hover:bg-fluxon-elevated/60 disabled:opacity-35 transition-colors"
+          >
+            Boot
+          </button>
+        )}
 
         <button
           type="button"
@@ -899,6 +965,38 @@ export function SerialTerminal() {
     }
   };
 
+  const handleHardReset = async () => {
+    if (!serialConnected) return;
+    setSerialError(null);
+    try {
+      await tauriApi.serial.hardReset();
+      pushSerialLine(
+        serial1LinesRef,
+        serial1TailRef,
+        serial1DirtyRef,
+        "[Fluxon] Hard reset pulse sent."
+      );
+    } catch (err) {
+      setSerialError(formatTauriError(err));
+    }
+  };
+
+  const handleEnterBoot = async () => {
+    if (!serialConnected) return;
+    setSerialError(null);
+    try {
+      await tauriApi.serial.enterBootloader();
+      pushSerialLine(
+        serial1LinesRef,
+        serial1TailRef,
+        serial1DirtyRef,
+        "[Fluxon] Bootloader sequence sent (IO0=LOW on EN rising edge)."
+      );
+    } catch (err) {
+      setSerialError(formatTauriError(err));
+    }
+  };
+
   const sendRawCommand = async (cmdText: string) => {
     const payload = `${cmdText}${LINE_ENDING_MAP[lineEnding]}`;
     try {
@@ -1310,6 +1408,8 @@ export function SerialTerminal() {
               onToggleDtr={handleToggleDtr}
               rts={rts}
               onToggleRts={handleToggleRts}
+              onHardReset={() => void handleHardReset()}
+              onEnterBoot={() => void handleEnterBoot()}
               onClear={clearSerial1Output}
               portPlaceholder="Port 1..."
             />
@@ -1338,7 +1438,7 @@ export function SerialTerminal() {
                     key={idx}
                     className={`whitespace-pre-wrap break-all ${getSerialLineClass(line)}`}
                   >
-                    {line || "\u00a0"}
+                    {renderSerialLine(line)}
                   </div>
                 ))
               )}
@@ -1388,7 +1488,7 @@ export function SerialTerminal() {
                       key={idx}
                       className={`whitespace-pre-wrap break-all ${getSerialLineClass(line)}`}
                     >
-                      {line || "\u00a0"}
+                      {renderSerialLine(line)}
                     </div>
                   ))
                 )}
