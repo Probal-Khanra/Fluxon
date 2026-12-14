@@ -394,9 +394,27 @@ export function PinoutViewerPanel() {
   const rows = Math.max(board.leftPins.length, board.rightPins.length);
   const rowHeight = 25;
   const svgHeight = rows * rowHeight + 84;
-  const svgWidth = 660;
   const boardWidth = 176;
-  const boardX = (svgWidth - boardWidth) / 2;
+  const { svgWidth, boardX } = useMemo(() => {
+    const pillRowWidth = (pins: PinDef[]) => {
+      let maxW = 80;
+      for (const p of pins) {
+        const pills = buildPinPills(p);
+        const w =
+          pills.reduce((acc, item) => acc + item.width, 0) +
+          Math.max(0, pills.length - 1) * 4;
+        if (w > maxW) maxW = w;
+      }
+      return maxW;
+    };
+    const leftW = board.leftPins.length > 0 ? pillRowWidth(board.leftPins) + 32 : 40;
+    const rightW = board.rightPins.length > 0 ? pillRowWidth(board.rightPins) + 32 : 40;
+    const sidePad = Math.max(leftW, rightW);
+    return {
+      svgWidth: Math.max(720, sidePad * 2 + boardWidth),
+      boardX: Math.max(sidePad, (Math.max(720, sidePad * 2 + boardWidth) - boardWidth) / 2),
+    };
+  }, [board]);
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -442,8 +460,8 @@ export function PinoutViewerPanel() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Cpu className="w-3.5 h-3.5 text-fluxon-accent shrink-0" />
-            <span className="text-xs font-semibold text-fluxon-text truncate">
-              Pinout Viewer
+            <span className="text-xs font-semibold text-fluxon-text whitespace-nowrap shrink-0">
+              Pinout
             </span>
             <span className="text-[11px] font-mono text-fluxon-muted truncate">
               {board.mcu} · {board.logicVoltage}
@@ -621,10 +639,13 @@ export function PinoutViewerPanel() {
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: "center center",
           }}
-          className="w-full h-full flex items-center justify-center transition-transform duration-75"
+          className={`w-full h-full flex items-center justify-center ${
+            dragging ? "" : "transition-transform duration-75"
+          }`}
         >
           <svg
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+            preserveAspectRatio="xMidYMid meet"
             className="w-full h-full select-none"
           >
           <rect
@@ -896,7 +917,7 @@ export function PinoutViewerPanel() {
       </div>
 
       {/* Pin Inspector Footer */}
-      <div className="px-4 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] min-h-[84px] flex items-center shrink-0 select-text z-10">
+      <div className="px-4 py-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] h-[96px] overflow-y-auto flex items-center shrink-0 select-text z-10">
         {activePin !== null ? (
           <div className="w-full space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
