@@ -244,6 +244,7 @@ export function WorkspaceShell() {
   const bottomPanelMinimized = useAppStore((s) => s.bottomPanelMinimized);
   const toggleBottomPanel = useAppStore((s) => s.toggleBottomPanel);
   const activeTabPath = useProjectStore((s) => s.activeTabPath);
+  const syncOpenTabsFromDisk = useProjectStore((s) => s.syncOpenTabsFromDisk);
   const apiRef = useRef<DockviewApi | null>(null);
   const resizingRef = useRef(false);
   const [windowWidth, setWindowWidth] = useState(
@@ -255,6 +256,25 @@ export function WorkspaceShell() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  useEffect(() => {
+    const syncNow = () => {
+      void syncOpenTabsFromDisk();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        syncNow();
+      }
+    };
+    window.addEventListener("focus", syncNow);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    const interval = window.setInterval(syncNow, 2500);
+    return () => {
+      window.removeEventListener("focus", syncNow);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.clearInterval(interval);
+    };
+  }, [syncOpenTabsFromDisk]);
 
   const maxSidebarWidth =
     windowWidth < 1100 ? Math.max(200, Math.floor(windowWidth * 0.32)) : 650;

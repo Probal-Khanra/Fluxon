@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { tauriApi } from "@/api/tauri";
 import { useProjectStore } from "@/store/useProjectStore";
+import type { FileNode } from "@/types";
 import {
   PinoutBuilderModal,
   type BuilderBoardPinout,
@@ -240,8 +241,28 @@ function validatePinoutJson(raw: string): { board: BoardPinout | null; error: st
 }
 
 interface PinUsageInfo {
-  lines: number[];
+  locations: string[];
   snippets: string[];
+}
+
+const SOURCE_FILE_RE = /\.(?:cpp|cc|cxx|c|h|hpp|ino|py)$/i;
+const IGNORED_DIRS = new Set([".pio", ".git", "node_modules", "build", ".vscode"]);
+
+function collectSourceFiles(nodes: FileNode[]): Array<{ path: string; name: string }> {
+  const result: Array<{ path: string; name: string }> = [];
+  const walk = (items: FileNode[]) => {
+    for (const node of items) {
+      if (node.isDir) {
+        if (!IGNORED_DIRS.has(node.name)) {
+          if (node.children) walk(node.children);
+        }
+      } else if (SOURCE_FILE_RE.test(node.name)) {
+        result.push({ path: node.path, name: node.name });
+      }
+    }
+  };
+  walk(nodes);
+  return result;
 }
 
 function matchPinToken(pin: PinDef, token: string): boolean {
@@ -259,21 +280,55 @@ function matchPinToken(pin: PinDef, token: string): boolean {
 }
 
 function extractUsedPinMap(
-  code: string | undefined,
+  files: Array<{ name: string; content: string }>,
   pins: PinDef[]
 ): Map<number, PinUsageInfo> {
   const usage = new Map<number, PinUsageInfo>();
-  if (!code) return usage;
+  if (files.length === 0) return usage;
 
-  const lines = code.split(/\r?\n/);
-  const recordToken = (token: string, lineNum: number, snippet: string) => {
+  const constPinRe =
+    /(?:constexpr|const)\s+[A-Za-z0-9_:*&\s]+\b([A-Za-z0-9_]*(?:PIN|LED|SDA|SCL|RX|TX|CS|SCK|MISO|MOSI|NSS|RST|DIO\d*|TRIG|ECHO|PWM|BTN|BUTTON|RELAY|SENSOR|BUZZER)[A-Za-z0-9_]*)\s*=\s*(\d+|D\d+|A\d+|GPIO_NUM_\d+)\b/i;
+  const definePinRe =
+    /^\s*#define\s+([A-Za-z0-9_]*(?:PIN|LED|SDA|SCL|RX|TX|CS|SCK|MISO|MOSI|NSS|RST|DIO\d*|TRIG|ECHO|PWM|BTN|BUTTON|RELAY|SENSOR|BUZZER)[A-Za-z0-9_]*)\s+(\d+|D\d+|A\d+|GPIO_NUM_\d+)\b/i;
+
+  // Pass 1: build cross-file symbol table (#define / constexpr / const)
+  const symbolMap = new Map<string, string>();
+  for (const file of files) {
+    const lines = file.content.split(/\r?\n/);
+    for (const rawLine of lines) {
+      const cleanLine = rawLine.replace(/\/\/.*$/, "");
+      const constMatch = cleanLine.match(constPinRe);
+      if (constMatch?.[1] && constMatch?.[2]) {
+        symbolMap.set(
+          constMatch[1].toUpperCase(),
+          constMatch[2].replace(/^GPIO_NUM_/i, "")
+        );
+      }
+      const defMatch = rawLine.match(definePinRe);
+      if (defMatch?.[1] && defMatch?.[2]) {
+        symbolMap.set(
+          defMatch[1].toUpperCase(),
+          defMatch[2].replace(/^GPIO_NUM_/i, "")
+        );
+      }
+    }
+  }
+
+  const recordToken = (
+    token: string,
+    fileName: string,
+    lineNum: number,
+    snippet: string
+  ) => {
+    const resolved = symbolMap.get(token.trim().toUpperCase()) ?? token;
+    const loc = `${fileName}:${lineNum}`;
     for (const pin of pins) {
       if (pin.buses.includes("power")) continue;
-      if (matchPinToken(pin, token)) {
-        const prev = usage.get(pin.pin) ?? { lines: [], snippets: [] };
-        if (!prev.lines.includes(lineNum)) {
-          prev.lines.push(lineNum);
-          prev.snippets.push(snippet.trim());
+      if (matchPinToken(pin, resolved)) {
+        const prev = usage.get(pin.pin) ?? { locations: [], snippets: [] };
+        if (!prev.locations.includes(loc)) {
+          prev.locations.push(loc);
+          prev.snippets.push(`${loc}  ${snippet.trim()}`);
         }
         usage.set(pin.pin, prev);
       }
@@ -284,53 +339,54 @@ function extractUsedPinMap(
     /\b(?:pinMode|digitalWrite|digitalRead|analogRead|analogWrite|ledcAttach|ledcAttachPin|Pin|PWM|ADC)\s*\(\s*(?:Pin\s*\(\s*)?([A-Za-z0-9_]+)/g;
   const wireBeginRe = /\bWire\.begin\s*\(\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)/g;
   const gpioNumRe = /\bGPIO_NUM_(\d+)\b/g;
-  const constPinRe =
-    /(?:constexpr|const)\s+[A-Za-z0-9_:*&\s]+\b([A-Za-z0-9_]*(?:PIN|LED|SDA|SCL|RX|TX|CS|SCK|MISO|MOSI|TRIG|ECHO|PWM|BTN|BUTTON|RELAY|SENSOR)[A-Za-z0-9_]*)\s*=\s*(\d+|D\d+|A\d+)\b/i;
-  const definePinRe =
-    /^\s*#define\s+([A-Za-z0-9_]*(?:PIN|LED|SDA|SCL|RX|TX|CS|SCK|MISO|MOSI|TRIG|ECHO|PWM|BTN|BUTTON|RELAY|SENSOR)[A-Za-z0-9_]*)\s+(\d+|D\d+|A\d+)\b/i;
 
-  lines.forEach((rawLine, idx) => {
-    const lineNum = idx + 1;
-    const line = rawLine.replace(/\/\/.*$/, "").replace(/#.*$/, (m) =>
-      rawLine.trimStart().startsWith("#define") ? m : ""
-    );
-    if (!line.trim()) return;
+  // Pass 2: scan all project files for pin usages
+  for (const file of files) {
+    const lines = file.content.split(/\r?\n/);
+    lines.forEach((rawLine, idx) => {
+      const lineNum = idx + 1;
+      const line = rawLine.replace(/\/\/.*$/, "").replace(/#.*$/, (m) =>
+        rawLine.trimStart().startsWith("#define") ? m : ""
+      );
+      if (!line.trim()) return;
 
-    let m: RegExpExecArray | null;
-    singleArgFnRe.lastIndex = 0;
-    while ((m = singleArgFnRe.exec(line)) !== null) {
-      recordToken(m[1], lineNum, rawLine);
-    }
+      let m: RegExpExecArray | null;
+      singleArgFnRe.lastIndex = 0;
+      while ((m = singleArgFnRe.exec(line)) !== null) {
+        recordToken(m[1], file.name, lineNum, rawLine);
+      }
 
-    wireBeginRe.lastIndex = 0;
-    while ((m = wireBeginRe.exec(line)) !== null) {
-      recordToken(m[1], lineNum, rawLine);
-      recordToken(m[2], lineNum, rawLine);
-    }
+      wireBeginRe.lastIndex = 0;
+      while ((m = wireBeginRe.exec(line)) !== null) {
+        recordToken(m[1], file.name, lineNum, rawLine);
+        recordToken(m[2], file.name, lineNum, rawLine);
+      }
 
-    gpioNumRe.lastIndex = 0;
-    while ((m = gpioNumRe.exec(line)) !== null) {
-      recordToken(m[1], lineNum, rawLine);
-    }
+      gpioNumRe.lastIndex = 0;
+      while ((m = gpioNumRe.exec(line)) !== null) {
+        recordToken(m[1], file.name, lineNum, rawLine);
+      }
 
-    const constMatch = line.match(constPinRe);
-    if (constMatch?.[2]) {
-      recordToken(constMatch[2], lineNum, rawLine);
-    }
+      const constMatch = line.match(constPinRe);
+      if (constMatch?.[2]) {
+        recordToken(constMatch[2].replace(/^GPIO_NUM_/i, ""), file.name, lineNum, rawLine);
+      }
 
-    const defMatch = rawLine.match(definePinRe);
-    if (defMatch?.[2]) {
-      recordToken(defMatch[2], lineNum, rawLine);
-    }
-  });
+      const defMatch = rawLine.match(definePinRe);
+      if (defMatch?.[2]) {
+        recordToken(defMatch[2].replace(/^GPIO_NUM_/i, ""), file.name, lineNum, rawLine);
+      }
+    });
+  }
 
   return usage;
 }
 
 export function PinoutViewerPanel() {
   const openTabs = useProjectStore((s) => s.openTabs);
-  const activeTabPath = useProjectStore((s) => s.activeTabPath);
-  const activeTabContent = openTabs.find((t) => t.path === activeTabPath)?.content;
+  const fileTree = useProjectStore((s) => s.fileTree);
+  const projectPath = useProjectStore((s) => s.projectPath);
+  const [diskFilesContent, setDiskFilesContent] = useState<Record<string, string>>({});
 
   const [customBoards, setCustomBoards] = useState<BoardPinout[]>([]);
   const [boardId, setBoardId] = useState<string>(BUILTIN_BOARDS[0].id);
@@ -374,9 +430,59 @@ export function PinoutViewerPanel() {
     [allBoards, boardId]
   );
 
+  const sourceNodes = useMemo(() => collectSourceFiles(fileTree), [fileTree]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!projectPath || sourceNodes.length === 0) {
+      setDiskFilesContent({});
+      return;
+    }
+
+    const loadAll = async () => {
+      const next: Record<string, string> = {};
+      await Promise.all(
+        sourceNodes.map(async (node) => {
+          try {
+            next[node.path] = await tauriApi.project.readFile(node.path);
+          } catch {
+            // Ignore unreadable or deleted files
+          }
+        })
+      );
+      if (!cancelled) {
+        setDiskFilesContent(next);
+      }
+    };
+
+    void loadAll();
+    const onFocus = () => void loadAll();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [projectPath, sourceNodes]);
+
+  const projectSourceFiles = useMemo(() => {
+    const byPath = new Map<string, { name: string; content: string }>();
+    for (const node of sourceNodes) {
+      const disk = diskFilesContent[node.path];
+      if (disk !== undefined) {
+        byPath.set(node.path, { name: node.name, content: disk });
+      }
+    }
+    for (const tab of openTabs) {
+      if (SOURCE_FILE_RE.test(tab.name)) {
+        byPath.set(tab.path, { name: tab.name, content: tab.content });
+      }
+    }
+    return Array.from(byPath.values());
+  }, [sourceNodes, diskFilesContent, openTabs]);
+
   const usedPinMap = useMemo(
-    () => extractUsedPinMap(activeTabContent, [...board.leftPins, ...board.rightPins]),
-    [activeTabContent, board]
+    () => extractUsedPinMap(projectSourceFiles, [...board.leftPins, ...board.rightPins]),
+    [projectSourceFiles, board]
   );
 
   const handleDeleteCustomBoard = async () => {
@@ -938,7 +1044,12 @@ export function PinoutViewerPanel() {
             </div>
             {usedPinMap.get(activePin.pin) && (
               <p className="text-[11px] font-mono text-cyan-300 truncate">
-                Used in code (line {usedPinMap.get(activePin.pin)!.lines.join(", ")}):{" "}
+                Used in code (
+                {usedPinMap.get(activePin.pin)!.locations.slice(0, 4).join(", ")}
+                {usedPinMap.get(activePin.pin)!.locations.length > 4
+                  ? ` +${usedPinMap.get(activePin.pin)!.locations.length - 4}`
+                  : ""}
+                ):{" "}
                 <span className="text-fluxon-muted">
                   {usedPinMap.get(activePin.pin)!.snippets[0]}
                 </span>

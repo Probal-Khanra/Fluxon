@@ -132,6 +132,7 @@ interface ProjectStoreState {
 
   loadProject: (project: ProjectSummary) => Promise<void>;
   refreshFileTree: () => Promise<void>;
+  syncOpenTabsFromDisk: () => Promise<void>;
   openFile: (path: string, name: string) => Promise<void>;
   closeTab: (path: string) => void;
   updateTabContent: (path: string, content: string) => void;
@@ -422,6 +423,59 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
     set({ fileTree: tree });
   },
 
+  syncOpenTabsFromDisk: async () => {
+    const { projectPath, openTabs, fileTree } = get();
+    if (!projectPath) return;
+
+    const cleanTabs = openTabs.filter((t) => !t.isDirty);
+    const updates = new Map<string, string>();
+
+    await Promise.all(
+      cleanTabs.map(async (tab) => {
+        try {
+          const diskContent = await tauriApi.project.readFile(tab.path);
+          if (diskContent !== tab.content) {
+            updates.set(tab.path, diskContent);
+          }
+        } catch {
+          // File may have been moved or deleted externally; ignore
+        }
+      })
+    );
+
+    let nextTree: FileNode[] | null = null;
+    try {
+      const tree = await tauriApi.project.readTree(projectPath);
+      if (JSON.stringify(tree) !== JSON.stringify(fileTree)) {
+        nextTree = tree;
+      }
+    } catch {
+      // Ignore transient tree read errors
+    }
+
+    if (updates.size === 0 && !nextTree) return;
+
+    for (const [path, diskContent] of updates.entries()) {
+      const tab = cleanTabs.find((t) => t.path === path);
+      if (tab && (tab.language === "cpp" || tab.language === "c")) {
+        lspClient.didChange(path, diskContent);
+      }
+    }
+
+    set((state) => ({
+      ...(nextTree ? { fileTree: nextTree } : {}),
+      ...(updates.size > 0
+        ? {
+            openTabs: state.openTabs.map((t) => {
+              if (t.isDirty) return t;
+              const updated = updates.get(t.path);
+              return updated !== undefined ? { ...t, content: updated } : t;
+            }),
+          }
+        : {}),
+    }));
+  },
+
   openFile: async (path, name) => {
     const existing = get().openTabs.find((t) => t.path === path);
     if (existing) {
@@ -465,6 +519,8 @@ export const useProjectStore = create<ProjectStoreState>((set, get) => ({
   },
 
   updateTabContent: (path, content) => {
+    const existing = get().openTabs.find((t) => t.path === path);
+    if (!existing || existing.content === content) return;
     lspClient.didChange(path, content);
     set((state) => ({
       openTabs: state.openTabs.map((t) =>
