@@ -12,10 +12,24 @@ function formatUpdateSummary(rawNotes?: string): string {
     .map((line) => line.trim())
     .filter((line) => {
       if (!line) return false;
-      // Skip markdown tables and horizontal rules
-      if (line.startsWith("|") || /^[\s|:-]+$/.test(line)) return false;
-      // Skip "Quick Download" headings
-      if (/^#{1,6}\s*quick download/i.test(line)) return false;
+      // Skip markdown tables, blockquotes, and horizontal rules
+      if (
+        line.startsWith("|") ||
+        line.startsWith(">") ||
+        /^[\s|:-]+$/.test(line)
+      ) {
+        return false;
+      }
+      // Skip release boilerplate (website banner, updater asset notes, download/changelog headings)
+      if (
+        /website\s*&\s*visual guide|fluxon\.probal\.dpdns\.org/i.test(line) ||
+        /\.sig\b|latest\.json|\*\*full changelog\*\*/i.test(line) ||
+        /^#{1,6}\s*(?:quick download|downloads?|platform support|what'?s changed)/i.test(
+          line
+        )
+      ) {
+        return false;
+      }
       return true;
     })
     .map((line) =>
