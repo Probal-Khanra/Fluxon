@@ -107,7 +107,7 @@ async fn run_uv_command(
     base_percent: u8,
     max_percent: u8,
 ) -> Result<(), FluxonError> {
-    let command = app.shell().sidecar("uv").map_err(|e| {
+    let mut command = app.shell().sidecar("uv").map_err(|e| {
         FluxonError::new(
             "UV_SIDECAR_MISSING",
             "engine::bootstrap",
@@ -115,6 +115,21 @@ async fn run_uv_command(
         )
         .with_details(e.to_string())
     })?;
+
+    // Linux AppImages export PYTHONHOME/PYTHONPATH pointing inside the mounted
+    // AppDir, which breaks uv's isolated Python 3.12 venv ("missing encodings").
+    #[cfg(target_os = "linux")]
+    {
+        let clean_env: std::collections::HashMap<String, String> = std::env::vars()
+            .filter(|(k, _)| {
+                !matches!(
+                    k.as_str(),
+                    "PYTHONHOME" | "PYTHONPATH" | "PYTHONNOUSERSITE"
+                )
+            })
+            .collect();
+        command = command.env_clear().envs(clean_env);
+    }
 
     let (mut rx, _child) = command.args(args).spawn().map_err(|e| {
         FluxonError::new(
@@ -223,13 +238,13 @@ pub async fn run_bootstrap(app: AppHandle) -> Result<EngineStatus, FluxonError> 
     logger::log_info(
         &state.app_data_dir,
         "engine::bootstrap",
-        "Running uv venv --python 3.12 --seed",
+        "Running uv venv --python 3.12 --seed --clear",
     );
 
     let env_dir_str = state.env_dir.to_string_lossy().to_string();
     if let Err(err) = run_uv_command(
         &app,
-        &["venv", "--python", "3.12", "--seed", &env_dir_str],
+        &["venv", "--python", "3.12", "--seed", "--clear", &env_dir_str],
         "creating_venv",
         15,
         40,
