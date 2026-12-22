@@ -141,7 +141,26 @@ Download the universal `.dmg` (`Fluxon_1.6.5_universal.dmg`) from **[Fluxon Rele
 
 ### Linux Installation
 
-Run the one-line command for your distribution to download the latest release, install it, and launch Fluxon immediately (checksums are listed in `SHA256SUMS-linux.txt` on **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)**):
+**Recommended (One-command setup — any x64 distro):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Probal-Khanra/Fluxon/main/install.sh | bash
+```
+
+This single command automatically:
+- Downloads the latest `.AppImage` and verifies its SHA256 checksum
+- Installs to `~/.local/bin/fluxon.AppImage` (symlinked as `fluxon`) so **built-in auto-updates work without `sudo`**
+- Adds Fluxon to your **app launcher**, installs its **icon**, and creates a **Desktop shortcut** (if `~/Desktop` exists)
+- Adds `~/.local/bin` to your `PATH` (in `~/.bashrc` / `~/.zshrc` if present)
+- Configures **USB serial port access** (`dialout` or `uucp` group + instant `udev` `uaccess` rules for CP210x, CH340, FTDI, ESP32, Pico, Arduino, STM32 & Teensy — unplug/replug if already connected)
+- Launches Fluxon immediately
+
+Optional flags: `--no-launch`, `--no-desktop`, `--skip-serial` (e.g. `curl -fsSL https://raw.githubusercontent.com/Probal-Khanra/Fluxon/main/install.sh | bash -s -- --no-desktop`).
+
+<details>
+<summary><strong>Alternative: Native packages (.deb / .rpm / Arch PKGBUILD)</strong></summary>
+
+Checksums are listed in `SHA256SUMS-linux.txt` on **[Fluxon Releases](https://github.com/Probal-Khanra/Fluxon/releases/latest)**:
 
 - **Ubuntu / Linux Mint / Debian (`.deb`):**
   ```bash
@@ -151,21 +170,18 @@ Run the one-line command for your distribution to download the latest release, i
   ```bash
   curl -fsSL "$(curl -fsSL https://api.github.com/repos/Probal-Khanra/Fluxon/releases/latest | grep -oE 'https://[^"]+\.rpm"' | tr -d '"' | head -n1)" -o /tmp/fluxon.rpm && sudo dnf install -y /tmp/fluxon.rpm && (nohup fluxon >/dev/null 2>&1 &)
   ```
-- **Arch Linux / EndeavourOS / CachyOS / Artix (Permanent native `pacman` package):**
+- **Arch Linux / EndeavourOS / CachyOS / Artix (native `pacman` package):**
   ```bash
   rm -rf /tmp/fluxon-aur && mkdir -p /tmp/fluxon-aur && (cd /tmp/fluxon-aur && curl -fsSL https://raw.githubusercontent.com/Probal-Khanra/Fluxon/main/packaging/aur/PKGBUILD -o PKGBUILD && makepkg -si --noconfirm) && (nohup fluxon >/dev/null 2>&1 &)
   ```
-- **Other Distros / Portable (`.AppImage`):**
-  ```bash
-  mkdir -p ~/.local/bin && curl -fsSL "$(curl -fsSL https://api.github.com/repos/Probal-Khanra/Fluxon/releases/latest | grep -oE 'https://[^"]+\.AppImage"' | tr -d '"' | head -n1)" -o ~/.local/bin/fluxon.AppImage && chmod +x ~/.local/bin/fluxon.AppImage && (nohup ~/.local/bin/fluxon.AppImage >/dev/null 2>&1 &)
-  ```
 
-> [!TIP]
-> **Linux USB Serial Permissions:** If your board is not writable over `/dev/ttyUSB*` or `/dev/ttyACM*`, add your user to `dialout` (Ubuntu/Mint/Debian/Fedora) or `uucp` (Arch/EndeavourOS/CachyOS/Artix), then log out and back in:
+> **Serial permissions (native packages):** Add your user to `dialout` (Debian/Ubuntu/Mint/Fedora) or `uucp` (Arch/EndeavourOS/CachyOS/Artix), then log out and back in:
 > ```bash
 > sudo usermod -aG dialout $USER   # Debian / Ubuntu / Mint / Fedora
 > sudo usermod -aG uucp $USER      # Arch / EndeavourOS / CachyOS / Artix
 > ```
+
+</details>
 
 ---
 

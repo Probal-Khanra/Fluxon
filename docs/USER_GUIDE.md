@@ -4,6 +4,20 @@ Fluxon is a native, zero-bloat embedded systems IDE built with **Rust + Tauri v2
 
 ---
 
+## Quick Install on Linux (One Command)
+
+For any x64 Linux distro (Ubuntu, Debian, Mint, Fedora, Arch, CachyOS, EndeavourOS, etc.), run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Probal-Khanra/Fluxon/main/install.sh | bash
+```
+
+This downloads and SHA256-verifies the latest `.AppImage` into `~/.local/bin/`, enables sudo-free built-in auto-updates, adds Fluxon to your app launcher (plus a `~/Desktop` shortcut), updates `PATH`, configures USB serial permissions (`dialout`/`uucp` group + instant `udev` rules for common MCU bridges), and launches Fluxon.
+
+Optional flags: `--no-launch`, `--no-desktop`, `--skip-serial`.
+
+---
+
 ## 1. Hub & Project Scaffolding
 
 ### Start Screen & Recent Projects

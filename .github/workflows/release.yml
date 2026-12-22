@@ -64,7 +64,7 @@ jobs:
             | :--- | :--- | :--- |
             | **Windows (x64)** | [**`Fluxon___VERSION___x64-setup.exe`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64-setup.exe) · [`.msi`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64_en-US.msi) | Windows 10 / 11 (`More info → Run anyway` if SmartScreen appears) |
             | **macOS (Universal)** | [**`Fluxon___VERSION___universal.dmg`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___universal.dmg) | Apple Silicon (M1–M4) & Intel · First launch: `xattr -cr /Applications/Fluxon.app` |
-            | **Linux (x64)** | [**`.deb` (Ubuntu/Debian)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [**`.AppImage` (Arch/Universal)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [**`.rpm` (Fedora)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Serial access: `sudo usermod -aG dialout $USER` (or `uucp` on Arch) |
+            | **Linux (x64)** | **One-command:** `curl -fsSL https://raw.githubusercontent.com/Probal-Khanra/Fluxon/main/install.sh \| bash` · [`.deb`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [`.AppImage`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [`.rpm`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Sets up launcher, icon, auto-update & USB serial rules automatically |
 
             > **Website & Visual Guide:** [fluxon.probal.dpdns.org](https://fluxon.probal.dpdns.org) · *(The `.sig`, `.tar.gz`, and `latest.json` files below are used by Fluxon's built-in auto-updater.)*
           releaseDraft: false
@@ -144,7 +144,7 @@ jobs:
             | :--- | :--- | :--- |
             | **Windows (x64)** | [**`Fluxon___VERSION___x64-setup.exe`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64-setup.exe) · [`.msi`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64_en-US.msi) | Windows 10 / 11 (`More info → Run anyway` if SmartScreen appears) |
             | **macOS (Universal)** | [**`Fluxon___VERSION___universal.dmg`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___universal.dmg) | Apple Silicon (M1–M4) & Intel · First launch: `xattr -cr /Applications/Fluxon.app` |
-            | **Linux (x64)** | [**`.deb` (Ubuntu/Debian)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [**`.AppImage` (Arch/Universal)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [**`.rpm` (Fedora)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Serial access: `sudo usermod -aG dialout $USER` (or `uucp` on Arch) |
+            | **Linux (x64)** | **One-command:** `curl -fsSL https://raw.githubusercontent.com/Probal-Khanra/Fluxon/main/install.sh \| bash` · [`.deb`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [`.AppImage`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [`.rpm`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Sets up launcher, icon, auto-update & USB serial rules automatically |
 
             > **Website & Visual Guide:** [fluxon.probal.dpdns.org](https://fluxon.probal.dpdns.org) · *(The `.sig`, `.tar.gz`, and `latest.json` files below are used by Fluxon's built-in auto-updater.)*
           releaseDraft: false
@@ -155,7 +155,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v$(node -p "require('./package.json').version")"
-          find src-tauri/target/release/bundle -type f \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) -exec sha256sum {} + | sed 's|.*/||' > SHA256SUMS-linux.txt
+          find src-tauri/target/release/bundle -type f \( -name "Fluxon*.deb" -o -name "Fluxon*.rpm" -o -name "Fluxon*.AppImage" \) -exec sha256sum {} + | sed -E 's|^([0-9a-f]+[[:space:]]+\*?)(.*/)|\1|' > SHA256SUMS-linux.txt
           if [ -s SHA256SUMS-linux.txt ]; then
             gh release upload "$TAG" SHA256SUMS-linux.txt --clobber
           fi
@@ -220,7 +220,7 @@ jobs:
             | :--- | :--- | :--- |
             | **Windows (x64)** | [**`Fluxon___VERSION___x64-setup.exe`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64-setup.exe) · [`.msi`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___x64_en-US.msi) | Windows 10 / 11 (`More info → Run anyway` if SmartScreen appears) |
             | **macOS (Universal)** | [**`Fluxon___VERSION___universal.dmg`**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___universal.dmg) | Apple Silicon (M1–M4) & Intel · First launch: `xattr -cr /Applications/Fluxon.app` |
-            | **Linux (x64)** | [**`.deb` (Ubuntu/Debian)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [**`.AppImage` (Arch/Universal)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [**`.rpm` (Fedora)**](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Serial access: `sudo usermod -aG dialout $USER` (or `uucp` on Arch) |
+            | **Linux (x64)** | **One-command:** `curl -fsSL https://raw.githubusercontent.com/Probal-Khanra/Fluxon/main/install.sh \| bash` · [`.deb`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.deb) · [`.AppImage`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon___VERSION___amd64.AppImage) · [`.rpm`](https://github.com/Probal-Khanra/Fluxon/releases/download/v__VERSION__/Fluxon-__VERSION__-1.x86_64.rpm) | Sets up launcher, icon, auto-update & USB serial rules automatically |
 
             > **Website & Visual Guide:** [fluxon.probal.dpdns.org](https://fluxon.probal.dpdns.org) · *(The `.sig`, `.tar.gz`, and `latest.json` files below are used by Fluxon's built-in auto-updater.)*
           releaseDraft: false
@@ -232,7 +232,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v$(node -p "require('./package.json').version")"
-          find src-tauri/target/universal-apple-darwin/release/bundle -type f \( -name "*.dmg" -o -name "*.tar.gz" \) -exec shasum -a 256 {} + | sed 's|.*/||' > SHA256SUMS-macos.txt
+          find src-tauri/target/universal-apple-darwin/release/bundle -type f \( -name "*.dmg" -o -name "*.tar.gz" \) -exec shasum -a 256 {} + | sed -E 's|^([0-9a-f]+[[:space:]]+\*?)(.*/)|\1|' > SHA256SUMS-macos.txt
           if [ -s SHA256SUMS-macos.txt ]; then
             gh release upload "$TAG" SHA256SUMS-macos.txt --clobber
           fi
